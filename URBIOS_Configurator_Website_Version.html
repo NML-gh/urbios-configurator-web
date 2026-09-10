@@ -1,0 +1,4200 @@
+<title>URBIOS_Configurator</title>
+<style>
+  /* deliberately single-theme: white drafting sheet, regardless of viewer theme */
+  :root {
+    --paper: #ffffff;
+    --paper-deep: #ffffff;
+    --ink: #1c1c1a;
+    --ink-soft: #5a5a54;
+    --ink-faint: #9a988f;
+    --accent: #b6371e;
+    --accent-soft: rgba(182, 55, 30, 0.1);
+    --panel-border: #d8d6cd;
+    --select-line: #2b62e0; /* dropdown-menu border color, distinct from the ink/accent palette */
+    --button-shadow: 0 2px 3px rgba(28, 28, 26, 0.14); /* light offset shadow under every button */
+
+    /* the cube's own sketch lines (walls, top rim) — a dark grey rather
+       than near-black ink, kept separate from --ink so body text is
+       unaffected */
+    --sketch-line: #4a4a4a;
+
+    /* the floor is the one deliberate exception to "everything solid
+       white" — an unshaded white box reads ambiguously as either an open
+       top seen from above or a closed bottom seen from below (the same
+       effect as a Necker cube), so the floor gets a barely-there grey
+       tint, just enough to read as "the floor, seen down through the
+       opening" while the walls themselves stay pure white */
+    --wall-floor: #f1f0ee;
+
+    /* opaque wall material: solid white, no shading */
+    --wall-lit-top: #ffffff;
+    --wall-lit-bot: #f0f0f0;
+    --wall-mid-top: #f5f5f5;
+    --wall-mid-bot: #e2e2e2;
+    --wall-mid2-top: #eeeeee;
+    --wall-mid2-bot: #d5d5d5;
+    --wall-shadow-top: #e2e2e2;
+    --wall-shadow-bot: #c6c6c6;
+    --wall-base: #bfbfbf;
+
+    /* planting palette — grayscale only, no hue */
+    --leaf-shadow: #444444;
+    --leaf-mid: #737373;
+    --leaf-light: #a8a8a8;
+    --soil: #d2d2d2;
+    --soil-dark: #8a8a8a;
+    --bloom: #2e2e2e;
+
+    --font-sans: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px 64px;
+  }
+
+  .sheet {
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 22px;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(26px, 4vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .pad {
+    border: 1px solid var(--panel-border);
+    background: var(--paper);
+    position: relative;
+    border-radius: 2px;
+  }
+
+  .canvas-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    display: block;
+    position: relative;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+
+  .unit-hover-tip {
+    /* fixed in the canvas's own top-left corner rather than anchored to
+       the hovered unit's own projected position — a build can rotate to
+       where its top-center sits anywhere on screen, so anchoring to the
+       unit risked the tip landing on top of that unit (or another one);
+       a fixed corner is never over any part of the model, at any angle */
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: var(--ink, #1a1a1a);
+    color: var(--paper, #fff);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    padding: 4px 8px;
+    border-radius: 2px;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 2;
+    max-width: calc(100% - 20px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .unit-hover-tip[hidden] { display: none; }
+
+  .console {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-top: 4px;
+  }
+
+  .cluster {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--panel-border);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--paper);
+    box-shadow: var(--button-shadow);
+  }
+  .stepper button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 16px;
+    width: 34px;
+    height: 34px;
+    cursor: pointer;
+  }
+  .stepper button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+  .stepper button:disabled { color: var(--ink-faint); cursor: not-allowed; }
+  .stepper button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  .count-display {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    padding: 0 4px;
+    min-width: 88px;
+    text-align: center;
+    border-left: 1px solid var(--panel-border);
+    border-right: 1px solid var(--panel-border);
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .count-display .of { color: var(--ink-faint); }
+
+  .toggle {
+    appearance: none;
+    border: 1px solid var(--panel-border);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0 14px;
+    height: 34px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    /* without these, a button sitting in a crowded .row-nowrap row (long
+       labels like "Export build (.obj)" next to a long status message)
+       could get flex-shrunk below its own text width and wrap internally,
+       clipped by the fixed height above — nowrap text + no-shrink keeps
+       every .toggle button exactly as wide as its label needs, always */
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: var(--button-shadow);
+  }
+  .toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toggle[data-on="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .toggle .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* a <select> styled to match the .toggle buttons, for the 3-way
+     stepper heading (Straight On / Turn 90° Left / Turn 90° Right) */
+  .toggle-select {
+    appearance: none;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid var(--select-line);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink-soft);
+    padding: 0 26px 0 14px;
+    height: 34px;
+    cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+    background-position: right 14px center, right 9px center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .toggle-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* three-level heading hierarchy for the BUILD / PRESENT reorganization —
+     purely typographic (size + weight), no bullets or numbering, so the
+     structure reads from the type itself rather than list markup */
+  .h-section {
+    margin: 0;
+    padding-top: 26px;
+    border-top: 1px solid var(--panel-border);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+  .h-section:first-of-type { padding-top: 0; border-top: none; }
+  .h-sub {
+    margin: 0;
+    padding-top: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .h-group {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  /* .subsection groups an h-sub with its rows at a tighter gap than the
+     28px the sheet uses between major blocks; .group nests further for
+     h-group clusters (Planting / Seating / Screening) inside a subsection */
+  .subsection {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* the general Undo control — deliberately set apart from every other
+     control, right under the Build heading and above Base Units. No box
+     around it — the button itself carries the red styling below, so it
+     reads as a standing safety net without a heavier bordered container */
+  .undo-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #undoBtn {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .planting-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  /* Base Accessories rows (dropdown + face select + instruction) stay on
+     one line rather than wrapping; overflow-x is the safety net on very
+     narrow viewports rather than silently breaking the page layout */
+  .row-nowrap {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .planting-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .planting-row select {
+    appearance: none;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    border: 1px solid var(--select-line);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
+    height: 32px;
+    padding: 0 28px 0 10px;
+    cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+    background-position: right 14px center, right 9px center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .planting-row select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .planting-row input[type="range"] {
+    width: 140px;
+    accent-color: var(--accent);
+    height: 32px;
+  }
+  .planting-row input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .planting-row input[type="number"] {
+    width: 56px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    border: 1px solid var(--panel-border);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
+    height: 32px;
+    padding: 0 6px;
+  }
+  .planting-row input[type="number"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .footnote {
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    border-top: 1px solid var(--panel-border);
+    padding-top: 14px;
+    line-height: 1.6;
+  }
+
+  .record-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .record-row .toggle:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .record-row .toggle:disabled:hover {
+    background: var(--paper);
+    color: var(--ink-soft);
+  }
+  /* #recordSaveBtn is a real <a download> rather than a <button> — a
+     genuine click on a real anchor is honored by browsers/embedded views
+     that silently swallow a script-triggered download, which is what a
+     plain disabled button + programmatic click can't guarantee */
+  a.toggle {
+    text-decoration: none;
+  }
+  a.toggle.is-disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .record-timer {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.03em;
+  }
+  .record-status {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+  }
+  body.recording #recordStartBtn .dot {
+    color: var(--accent);
+    animation: rec-pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes rec-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body.recording #recordStartBtn .dot { animation: none; }
+  }
+
+  /* record mode: strip the surrounding copy so only the sketch pad and
+     controls remain on screen while a capture is running */
+  body.recording .masthead,
+  body.recording .footnote {
+    display: none;
+  }
+
+  @media (max-width: 520px) {
+    .console { flex-direction: column; align-items: stretch; }
+    .record-row { flex-wrap: wrap; }
+  }
+</style>
+
+<div class="sheet">
+  <div class="masthead">
+    <div class="eyebrow">URBIOS Configurator Alpha</div>
+    <h1>URBIOS DESIGN CONFIGURATOR</h1>
+  </div>
+
+  <div class="pad">
+    <div class="canvas-wrap">
+      <canvas id="stage" aria-label="Hand-sketched isometric wireframe of hollow-top cube units, adjustable in count from one to a hundred"></canvas>
+      <div id="unitHoverTip" class="unit-hover-tip" hidden></div>
+    </div>
+  </div>
+
+  <h2 class="h-section">Build</h2>
+
+  <div class="undo-bar">
+    <button id="undoBtn" class="toggle" type="button" disabled title="Undo the last build action (Ctrl+Z)">Undo</button>
+    <span id="undoStatus" class="record-status"></span>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Base Units</h3>
+    <span class="h-group">Unit Size</span>
+    <div class="planting-row">
+      <label class="planting-label" for="unitHeight">Height (next unit)</label>
+      <select id="unitHeight">
+        <option value="300">300mm</option>
+        <option value="450">450mm</option>
+        <option value="600" selected>600mm</option>
+        <option value="750">750mm</option>
+        <option value="900">900mm</option>
+      </select>
+      <label class="planting-label" for="unitDepth">Depth (whole build)</label>
+      <select id="unitDepth">
+        <option value="300">300mm</option>
+        <option value="450">450mm</option>
+        <option value="600" selected>600mm</option>
+        <option value="750">750mm</option>
+        <option value="900">900mm</option>
+      </select>
+      <span id="unitSizeLabel" class="record-status">600w &times; 600d &times; 600h</span>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Unit Linear Build Tools</h3>
+    <div class="console">
+      <div class="cluster">
+        <div class="stepper">
+          <button id="dec" type="button" aria-label="Remove a unit">–</button>
+          <div class="count-display"><span id="countVal">001</span><span class="of">&nbsp;/&nbsp;100</span></div>
+          <button id="inc" type="button" aria-label="Add a unit">+</button>
+        </div>
+        <select id="directionSelect" class="toggle-select" aria-label="Heading for the next cube the stepper adds">
+          <option value="straight" selected>Straight On</option>
+          <option value="right">Turn 90° Right</option>
+          <option value="left">Turn 90° Left</option>
+        </select>
+        <button id="rotateToggle" class="toggle" type="button" data-on="false" aria-pressed="false">
+          <span class="dot"></span><span id="rotateLabel">Auto-rotate</span>
+        </button>
+        <button id="newBuildBtn" class="toggle" type="button">New build</button>
+      </div>
+    </div>
+
+    <h4 class="h-sub">Add Unit to Existing Build</h4>
+    <div class="planting-row row-nowrap">
+      <label class="planting-label" for="attachUnit">Unit</label>
+      <select id="attachUnit"></select>
+      <label class="planting-label" for="attachFace">on face</label>
+      <select id="attachFace">
+        <option value="front">Front</option>
+        <option value="back">Back</option>
+        <option value="left">Left</option>
+        <option value="right">Right</option>
+      </select>
+      <label class="planting-label" for="attachHeight">height</label>
+      <select id="attachHeight">
+        <option value="" selected>Match build default</option>
+        <option value="300">300mm</option>
+        <option value="450">450mm</option>
+        <option value="600">600mm</option>
+        <option value="750">750mm</option>
+        <option value="900">900mm</option>
+      </select>
+      <button id="attachAddBtn" class="toggle" type="button">Add unit</button>
+      <button id="attachDeleteBtn" class="toggle" type="button">Delete unit</button>
+      <span id="attachStatus" class="record-status"></span>
+    </div>
+
+    <h4 class="h-sub">Change Unit Height</h4>
+    <div class="planting-row row-nowrap">
+      <label class="planting-label" for="unitHeightPlaceSelect">Set height to</label>
+      <select id="unitHeightPlaceSelect">
+        <option value="300">300mm</option>
+        <option value="450">450mm</option>
+        <option value="600" selected>600mm</option>
+        <option value="750">750mm</option>
+        <option value="900">900mm</option>
+      </select>
+      <span id="unitHeightPlaceStatus" class="record-status">Click a unit in the view to apply — changes only that one unit, not the whole build.</span>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Base Accessories</h3>
+
+    <div class="group">
+      <span class="h-group">Planting</span>
+      <div class="planting-row row-nowrap">
+        <label class="planting-label" for="plantingOption">Choose planting option</label>
+        <select id="plantingOption">
+          <option value="none" selected>None</option>
+          <option value="planting">Option 1: General planting</option>
+          <option value="ferns">Option 2: Ferns</option>
+          <option value="horsetail">Option 3: Great Horsetail (Equisetum telmateia)</option>
+        </select>
+        <span id="plantingPlaceStatus" class="record-status">Click a unit in the view to apply.</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="h-group">Seating</span>
+      <div class="planting-row row-nowrap">
+        <label class="planting-label" for="seatingOption">Choose seating option</label>
+        <select id="seatingOption">
+          <option value="none" selected>None</option>
+          <option value="seat">Option 1: Slatted seating</option>
+        </select>
+        <span id="seatingPlaceStatus" class="record-status">Click a unit in the view to apply.</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="h-group">Screening</span>
+      <div class="planting-row row-nowrap">
+        <label class="planting-label" for="screeningOption">Choose screening option</label>
+        <select id="screeningOption">
+          <option value="none" selected>None</option>
+          <option value="screen600">Option 1: 600mm high Slatted Screen</option>
+          <option value="screen1200">Option 2: 1200mm high Slatted Screen</option>
+        </select>
+        <label class="planting-label" for="screeningFace">on face</label>
+        <select id="screeningFace">
+          <option value="front" selected>Front</option>
+          <option value="back">Back</option>
+        </select>
+        <span id="screeningPlaceStatus" class="record-status">Choose a face, then click a unit in the view to apply.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">View</h3>
+    <div class="planting-row">
+      <label class="planting-label" for="rollSlider">Roll</label>
+      <input type="range" id="rollSlider" min="-180" max="180" value="0" step="1" aria-label="Roll the view around the Z axis">
+      <button id="resetView" class="toggle" type="button">Reset view</button>
+    </div>
+  </div>
+
+  <h2 class="h-section">Present</h2>
+
+  <div class="subsection">
+    <h3 class="h-sub">Image</h3>
+    <div class="planting-row">
+      <label class="planting-label" for="saveImageBtn">Image</label>
+      <a id="saveImageBtn" class="toggle" role="button" tabindex="0">Save image (JPEG)</a>
+      <span id="saveImageStatus" class="record-status"></span>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Animation</h3>
+    <div class="planting-row">
+      <label class="planting-label" for="buildSpeed">Animation</label>
+      <button id="buildPlayBtn" class="toggle" type="button">Play</button>
+      <button id="buildStopBtn" class="toggle" type="button">Stop</button>
+      <button id="buildResetBtn" class="toggle" type="button">Reset</button>
+      <label class="planting-label" for="buildSpeed">Speed</label>
+      <input type="range" id="buildSpeed" min="80" max="1500" value="400" step="20" aria-label="Milliseconds between each unit appearing">
+      <span id="buildSpeedLabel" class="record-timer">400 ms/step</span>
+      <button id="buildSaveMp4Btn" class="toggle" type="button">Save as MP4</button>
+    </div>
+
+    <div class="planting-row">
+      <label class="planting-label" for="buildStartIndex">Start animation at unit</label>
+      <input type="number" id="buildStartIndex" min="1" max="1" step="1" value="1" aria-label="Unit number to start the build animation from">
+      <button id="buildStartFromBtn" class="toggle" type="button">Start from here</button>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Fly-Around</h3>
+    <div class="planting-row">
+      <label class="planting-label" for="flyViewpoint">Fly-around</label>
+      <select id="flyViewpoint">
+        <option value="eye" selected>Eye Height (1.8m)</option>
+        <option value="birds">Bird's Eye (3m)</option>
+        <option value="worms">Worm's Eye (&minus;1.8m)</option>
+      </select>
+      <label class="planting-label" for="flySpeed">Speed</label>
+      <input type="range" id="flySpeed" min="5" max="120" value="30" step="1" aria-label="Fly-around rotation speed in degrees per second">
+      <span id="flySpeedLabel" class="record-timer">30&deg;/s</span>
+    </div>
+
+    <div class="planting-row">
+      <label class="planting-label" for="flyMode">Rotations</label>
+      <select id="flyMode">
+        <option value="once" selected>One rotation, then stop</option>
+        <option value="fixed">Fixed number, then stop</option>
+        <option value="loop">Loop continuously</option>
+      </select>
+      <input type="number" id="flyRotations" min="1" max="50" step="1" value="3" aria-label="Number of rotations" style="display:none;">
+      <button id="flyStartBtn" class="toggle" type="button">
+        <span class="dot"></span>Start fly-around
+      </button>
+      <button id="flyStopBtn" class="toggle" type="button" disabled>Stop</button>
+      <button id="flySaveMp4Btn" class="toggle" type="button">Save as MP4</button>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Record Build</h3>
+    <div class="record-row">
+      <button id="recordStartBtn" class="toggle" type="button">
+        <span class="dot"></span>Record build
+      </button>
+      <button id="recordStopBtn" class="toggle" type="button" disabled>Stop</button>
+      <a id="recordSaveBtn" class="toggle is-disabled" role="button" aria-disabled="true" tabindex="-1">Save</a>
+      <span id="recordTimer" class="record-timer" hidden>00:00</span>
+      <span id="recordStatus" class="record-status"></span>
+    </div>
+  </div>
+
+  <h2 class="h-section">Numbers</h2>
+
+  <div class="subsection">
+    <h3 class="h-sub">Build Metrics</h3>
+    <div class="planting-row row-nowrap">
+      <label class="planting-label" for="metricBuildArea">Total build area</label>
+      <span id="metricBuildArea" class="record-status">0.00 m²</span>
+      <label class="planting-label" for="metricBuildLinear">Total build linear</label>
+      <span id="metricBuildLinear" class="record-status">0.00 m</span>
+      <label class="planting-label" for="metricPlantedArea">Total planted area</label>
+      <span id="metricPlantedArea" class="record-status">0.00 m²</span>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Component Summary</h3>
+    <div class="planting-row">
+      <label class="planting-label" for="exportXlsxBtn">Component summary</label>
+      <a id="exportXlsxBtn" class="toggle" role="button" tabindex="0">Save as XLSX</a>
+      <span id="exportXlsxStatus" class="record-status"></span>
+    </div>
+  </div>
+
+  <h2 class="h-section">File</h2>
+
+  <div class="subsection">
+    <h3 class="h-sub">Save Build</h3>
+    <div class="planting-row row-nowrap">
+      <label class="planting-label" for="saveBuildBtn">Build file</label>
+      <a id="saveBuildBtn" class="toggle" role="button" tabindex="0">Save build (.json)</a>
+      <a id="loadBuildBtn" class="toggle" role="button" tabindex="0">Load build…</a>
+      <input type="file" id="loadBuildInput" accept=".json,application/json" style="display:none;">
+      <span id="saveBuildStatus" class="record-status">Saves the layout, size and every planting/seating/screening choice — Load brings a saved file back in for further editing.</span>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3 class="h-sub">Export Build</h3>
+    <div class="planting-row row-nowrap">
+      <label class="planting-label" for="exportObjBtn">3D object</label>
+      <a id="exportObjBtn" class="toggle" role="button" tabindex="0">Export build (.obj)</a>
+      <span id="exportObjStatus" class="record-status">Exports walls, floors, seating, screening and planting/ferns/horsetail (as simplified proxy plants, built from several simple forms each) as true-to-size solid geometry, as Wavefront OBJ — the format read by the widest range of CAD, VR and graphics apps. Planting exports the named anchor plants only, not the dense random groundcover fill, to keep the file a reasonable size.</span>
+    </div>
+  </div>
+
+  <p class="footnote">
+    Each module stands solid on its base and four walls — only the top stays
+    open, so the hollow reads through the gap itself. Units butt directly
+    against their neighbor, straight on or turned a quarter circle; the first
+    carries the reference label, the newest is picked out in ink red. Every
+    unit carries its own planting, seating and screening independently — choose
+    an option under Base Accessories, then click any unit in the view to
+    apply it there directly; mix and match freely across the whole run.
+    Hovering over any unit outlines it and shows its details in a fixed
+    corner tip, never over the model itself — that's the unit any
+    click-to-place action, including Change Unit Height, would apply to.
+    Undo (or Ctrl+Z) steps back through every build-changing action, one at
+    a time, all the way to the very start if pressed repeatedly.
+    Depth (width is fixed at 600mm) is one shared value for the whole run,
+    changing it live-resizes every unit already built. Height works
+    differently: it sets what the *next* unit will be built at — the
+    stepper's + and Add Unit to Existing Build both bake in whatever the
+    Height dropdown shows the moment that unit is created, so changing it
+    partway through a sequence is how heights vary from unit to unit,
+    without touching anything already placed. To change an existing unit's
+    height instead, use Change Unit Height under Base Accessories — pick a
+    height and click that one unit, leaving every other unit untouched.
+    Planting, seating and
+    screening resize to match whichever footprint is active on their own
+    unit. Taller and shorter modules can stand side by side — a taller
+    neighbor's wall shows above a shorter one's roofline exactly as it
+    would in a real elevation. Animation replays the run in the order
+    units were added — Play, Pause, or Reset it to the start at any point, and
+    set how many milliseconds sit between each unit appearing. Fly-around
+    auto-orbits at a fixed viewpoint (eye height, bird's eye, or worm's eye),
+    at whatever speed and rotation count — or endless loop — you set. Neither
+    writes a file on its own: press Record above, run the animation or
+    fly-around, then Stop and Save to keep it as video — that's what actually
+    produces the MP4. Record build captures exactly what's on the sketch pad
+    from the moment you press Record to the moment you press Stop; the heading
+    and this note step aside while it's running. Component summary exports a
+    real .xlsx spreadsheet of the current build — base units, each
+    planting/seating type, and each screen — ready to open straight in Excel.
+  </p>
+</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var wrap = canvas.parentElement;
+  var unitHoverTip = document.getElementById('unitHoverTip');
+
+  var state = {
+    // each unit is a grid cell {gx, gz}; units[0] is always the reference module
+    units: [{ gx: 0, gz: 0 }],
+    // heading in effect after each unit was placed, parallel to `units`;
+    // dirHistory[0] is the starting heading before anything has been added
+    dirHistory: [{ dx: 1, dz: 0 }],
+    direction: 'straight', // 'straight' | 'right' | 'left' — heading the stepper (+) uses for the next cube
+    // every unit shares one global size: width is always fixed at 600mm
+    // (the dimension the front and back faces present), height and depth
+    // are each independently choosable from 300/450/600/750/900mm — set
+    // once for the whole build, same as the old base-unit toggle this
+    // replaces, not per unit
+    unitHeight: 600,
+    unitDepth: 600,
+    // each unit's own real height, in mm, parallel to `units` — baked in
+    // at the moment that unit is created (from whichever value the Unit
+    // Size Height dropdown shows right then, or an explicit override typed
+    // into Add Unit to Existing Build), never a live link back to
+    // state.unitHeight. That's deliberate: changing the Height dropdown
+    // sets what the *next* unit will be built at, not a retroactive resize
+    // of the whole run — the only way to change heights in between units
+    // in a linear sequence is to change the dropdown before adding each
+    // one. Depth stays a single global value for the whole build, never
+    // per-unit — attaching a unit to a front/back/left/right face always
+    // keeps the run's shared depth, only height can vary between
+    // neighbors. (unitHeightMM() below still tolerates a null entry, for
+    // build files saved before this baked-at-creation behavior existed.)
+    unitHeights: [600],
+    // toppers[j] / screens[j] are each unit's own independent assignment,
+    // parallel to `units` — any unit can carry any topper and/or screen at
+    // the same time as any other unit, rather than one global topper/screen
+    // for the whole run
+    toppers: [{ type: 'none' }], // { type: 'none' | 'planting' | 'ferns' | 'seat' }
+    screens: [{ side: null, height: 600 }], // { side: null | 'front' | 'back', height: 600 | 1200 (mm) }
+    // Base Accessories: choose an option per category (Planting / Seating /
+    // Screening), then arm that category's "place by click" toggle and
+    // click any unit in the 3D view to apply it there directly. Only one
+    // category can be armed at a time — arming one disarms the others, like
+    // a tool palette, so a click is never ambiguous about which accessory
+    // it's placing. Planting and Seating both ultimately write to the same
+    // per-unit toppers[] slot (a unit's open top can only be one thing at a
+    // time); Screening writes to screens[] instead, targeting whichever
+    // face (front/back) is currently selected.
+    placeMode: null, // null | 'planting' | 'seating' | 'screening' | 'unitHeight'
+    plantingOption: 'none',  // 'none' | 'planting' | 'ferns' | 'horsetail'
+    seatingOption: 'none',   // 'none' | 'seat'
+    screeningOption: 'none', // 'none' | 'screen600' | 'screen1200'
+    screeningFace: 'front',  // 'front' | 'back' — which face a click applies the screen to
+    unitHeightPlaceMM: 600,  // 300 | 450 | 600 | 750 | 900 — height a click applies to just that one existing unit
+    theta: 0.62 + Math.PI,  // yaw, around the Y axis — 180° past the original
+                             // default so the reference unit's front face
+                             // (the +Z wall, see FACE_DIR) faces the viewer
+                             // instead of its back
+    pitch: -0.85, // around the X axis — negative pitch is looking down from
+                  // above (positive is a worm's-eye view from below); -0.85
+                  // rad is steep enough to read clearly as looking down into
+                  // the open top, with just a sliver of the floor visible
+                  // over the near wall, without going full bird's-eye
+    roll: 0,      // around the Z axis
+    autoRotate: false,
+    recording: false, // true while a video capture is running — boosts canvas resolution
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    dragVelocity: 0,
+
+    // ---- build-step animation: replays units[] appearing in the order
+    // they were added, independent of (but combinable with) video capture
+    buildAnim: {
+      armed: false,  // only true while Play/Reset has been explicitly used —
+                      // when false, rendering always shows the full model,
+                      // regardless of `index`, so normal editing (the
+                      // stepper, attach-cube) is never silently truncated
+      playing: false,
+      index: 1,      // how many units are currently shown, 1..units.length
+      accum: 0,       // ms accumulated toward the next step
+      stepMs: 400     // ms between each unit appearing
+    },
+
+    // ---- 360 fly-around: auto-yaws at a fixed preset elevation for a set
+    // number of rotations, once, or continuously
+    flyAround: {
+      active: false,
+      viewpoint: 'eye', // 'eye' | 'birds' | 'worms'
+      degPerSec: 30,
+      mode: 'once',     // 'once' | 'fixed' | 'loop'
+      rotations: 3,
+      traveled: 0        // radians travelled since the fly-around started
+    }
+  };
+
+  var FLY_PITCH = { eye: -0.35, birds: -0.95, worms: 0.35 }; // negative = looking down from above
+
+  var colors = {};
+  function readColors() {
+    var cs = getComputedStyle(document.documentElement);
+    colors.paper = cs.getPropertyValue('--paper').trim();
+    colors.ink = cs.getPropertyValue('--ink').trim();
+    colors.inkSoft = cs.getPropertyValue('--ink-soft').trim();
+    colors.inkFaint = cs.getPropertyValue('--ink-faint').trim();
+    colors.accent = cs.getPropertyValue('--accent').trim();
+    colors.accentSoft = cs.getPropertyValue('--accent-soft').trim();
+    colors.sketchLine = cs.getPropertyValue('--sketch-line').trim();
+    colors.wallFloor = cs.getPropertyValue('--wall-floor').trim();
+    colors.wallLitTop = cs.getPropertyValue('--wall-lit-top').trim();
+    colors.wallLitBot = cs.getPropertyValue('--wall-lit-bot').trim();
+    colors.wallMidTop = cs.getPropertyValue('--wall-mid-top').trim();
+    colors.wallMidBot = cs.getPropertyValue('--wall-mid-bot').trim();
+    colors.wallMid2Top = cs.getPropertyValue('--wall-mid2-top').trim();
+    colors.wallMid2Bot = cs.getPropertyValue('--wall-mid2-bot').trim();
+    colors.wallShadowTop = cs.getPropertyValue('--wall-shadow-top').trim();
+    colors.wallShadowBot = cs.getPropertyValue('--wall-shadow-bot').trim();
+    colors.wallBase = cs.getPropertyValue('--wall-base').trim();
+    colors.leafShadow = cs.getPropertyValue('--leaf-shadow').trim();
+    colors.leafMid = cs.getPropertyValue('--leaf-mid').trim();
+    colors.leafLight = cs.getPropertyValue('--leaf-light').trim();
+    colors.soil = cs.getPropertyValue('--soil').trim();
+    colors.soilDark = cs.getPropertyValue('--soil-dark').trim();
+    colors.bloom = cs.getPropertyValue('--bloom').trim();
+  }
+  readColors();
+
+  // ---- deterministic pseudo-random for stable hand-jitter ----
+  function rand(seed) {
+    var x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  // converts a z-direction size (radius component, board thickness, gap —
+  // anything meant to keep its true physical dimension) into the raw local
+  // z-delta that, after project()'s depthScale multiply, renders at that
+  // same true size regardless of which base unit is active. Plain z
+  // *positions* (bed placement fractions) don't need this — only sizes.
+  function zr(v) { return v / depthScale; }
+
+  // same idea as zr(), but for a y-direction (vertical) true physical size —
+  // divides out heightScale so a screen's own real height (600mm, 1200mm...)
+  // renders at that literal height regardless of the active unit height,
+  // rather than stretching/shrinking along with the unit like the walls do
+  function yr(v) { return v / heightScale; }
+
+  // crisp, straight strokes — no jitter/wobble/double-pass. `seed` is kept
+  // in the signature so every call site (edges, toppers, screens) needs no
+  // change, even though a single clean line no longer uses it.
+  function sketchLine(x1, y1, x2, y2, seed, color, width, alpha) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = (alpha === undefined ? 1 : alpha);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- cube geometry: unit cube, y up (0 base, 1 top) ----
+  // only the open top rim is a standalone edge set now — every other edge is
+  // drawn as part of its owning face (see drawWalls), immediately after that
+  // face's fill, so a nearer opaque face correctly paints over a farther
+  // face's outline instead of it bleeding through on top of everything
+  var TOP_LOOP = [
+    [[0,1,0],[1,1,0]], [[1,1,0],[1,1,1]], [[1,1,1],[0,1,1]], [[0,1,1],[0,1,0]]
+  ];
+
+  // opaque faces: every side but the top. Walls are solid white; the floor
+  // alone carries a barely-there grey tint (see --wall-floor) so an open
+  // top read unambiguously as "looking down at the floor" rather than
+  // reading as a closed bottom seen from below. Each side face is tagged
+  // with the grid offset of the neighbor that would hide it — skipped
+  // whenever a unit already occupies that cell, so touching modules
+  // (straight or turned) don't double-fill the joint
+  var FACES = [
+    { verts: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], fill: 'wallFloor' },            // bottom
+    { verts: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], seam: { dx: 0, dz: 1 } },   // front
+    { verts: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]], seam: { dx: 0, dz: -1 } }, // back
+    { verts: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], seam: { dx: -1, dz: 0 } }, // left
+    { verts: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]], seam: { dx: 1, dz: 0 } }   // right
+  ];
+
+  // ---- planting: a fixed, layered botanical arrangement sized to one
+  // 600x600 open top, planted in a soil bed rather than floating on bare
+  // concrete. `u`/`v` are footprint position (0..1, inset from the rim).
+  var PLANTING = [
+    { type: 'shrub', u: 0.20, v: 0.24, r: 0.15, h: 0.17 },
+    { type: 'shrub', u: 0.68, v: 0.17, r: 0.12, h: 0.13 },
+    { type: 'shrub', u: 0.87, v: 0.42, r: 0.10, h: 0.11 },
+    { type: 'shrub', u: 0.09, v: 0.54, r: 0.11, h: 0.12 },
+    { type: 'shrub', u: 0.36, v: 0.86, r: 0.10, h: 0.11 },
+    { type: 'tree',  u: 0.47, v: 0.45, r: 0.18, h: 0.46 },
+    { type: 'tree',  u: 0.81, v: 0.16, r: 0.20, h: 0.58 },
+    { type: 'tree',  u: 0.16, v: 0.80, r: 0.21, h: 0.66 },
+    { type: 'tree',  u: 0.63, v: 0.64, r: 0.17, h: 0.50 },
+    { type: 'grass', u: 0.30, v: 0.70, r: 0.12, h: 0.21, blades: 8 },
+    { type: 'grass', u: 0.58, v: 0.78, r: 0.11, h: 0.18, blades: 7 },
+    { type: 'grass', u: 0.86, v: 0.66, r: 0.11, h: 0.20, blades: 7 },
+    { type: 'grass', u: 0.20, v: 0.40, r: 0.10, h: 0.16, blades: 6 },
+    { type: 'grass', u: 0.66, v: 0.32, r: 0.09, h: 0.15, blades: 6 },
+    { type: 'grass', u: 0.44, v: 0.62, r: 0.10, h: 0.17, blades: 6 },
+    { type: 'flower', u: 0.40, v: 0.30, count: 4 },
+    { type: 'flower', u: 0.76, v: 0.68, count: 4 },
+    { type: 'flower', u: 0.17, v: 0.68, count: 3 },
+    { type: 'flower', u: 0.58, v: 0.14, count: 3 },
+    { type: 'grass', u: 0.06, v: 0.08, r: 0.08, h: 0.13, blades: 5 },
+    { type: 'grass', u: 0.93, v: 0.07, r: 0.08, h: 0.14, blades: 5 },
+    { type: 'grass', u: 0.07, v: 0.93, r: 0.08, h: 0.13, blades: 5 },
+    { type: 'grass', u: 0.93, v: 0.92, r: 0.08, h: 0.14, blades: 5 },
+    { type: 'shrub', u: 0.94, v: 0.86, r: 0.08, h: 0.09 },
+    { type: 'flower', u: 0.06, v: 0.30, count: 3 },
+    { type: 'fern', u: 0.14, v: 0.44, h: 0.19 },
+    { type: 'fern', u: 0.82, v: 0.30, h: 0.16 },
+    { type: 'fern', u: 0.36, v: 0.18, h: 0.14 },
+    { type: 'mound', u: 0.52, v: 0.86, r: 0.10, h: 0.08 },
+    { type: 'mound', u: 0.24, v: 0.10, r: 0.09, h: 0.07 },
+    { type: 'mound', u: 0.70, v: 0.55, r: 0.09, h: 0.06 },
+    { type: 'reed', u: 0.62, v: 0.44, h: 0.30 },
+    { type: 'reed', u: 0.29, v: 0.52, h: 0.26 },
+    { type: 'reed', u: 0.10, v: 0.63, h: 0.28 }
+  ];
+
+  // filled, hand-outlined foliage blob — one "clump" of leaves
+  function drawLeafClump(cx, cz, y, r, seed, theta, scale, ox, oy, fill, edge) {
+    var N = 12, pts = [];
+    for (var i = 0; i <= N; i++) {
+      var ang = (i / N) * Math.PI * 2;
+      var rad = r * (0.68 + rand(seed + i * 1.7) * 0.42);
+      pts.push(project(cx + Math.cos(ang) * rad, y, cz + zr(Math.sin(ang) * rad * 0.82), theta, scale, ox, oy));
+    }
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (i = 1; i <= N; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    for (i = 0; i < N; i++) {
+      sketchLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], seed * 3 + i, edge, 0.9, 0.6);
+    }
+    // a few short leaf ticks along the rim for texture
+    for (var t = 0; t < 4; t++) {
+      var idx = Math.floor(rand(seed + t * 11) * N);
+      var edgeAng = (idx / N) * Math.PI * 2;
+      var innerP = project(cx + Math.cos(edgeAng) * r * 0.55, y, cz + zr(Math.sin(edgeAng) * r * 0.55 * 0.82), theta, scale, ox, oy);
+      sketchLine(pts[idx][0], pts[idx][1], innerP[0], innerP[1], seed + t * 13 + 300, edge, 0.7, 0.45);
+    }
+  }
+
+  function drawShrub(cx, cz, r, h, seed, theta, scale, ox, oy) {
+    drawLeafClump(cx, cz, 1 + h * 0.45, r * 1.05, seed, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
+    drawLeafClump(cx + r * 0.18, cz + zr(-r * 0.12), 1 + h * 0.8, r * 0.82, seed + 21, theta, scale, ox, oy, colors.leafMid, colors.leafShadow);
+    drawLeafClump(cx - r * 0.14, cz + zr(r * 0.16), 1 + h, r * 0.55, seed + 47, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
+  }
+
+  function drawTree(cx, cz, baseY, h, r, seed, theta, scale, ox, oy) {
+    var trunkTop = baseY + h * 0.62;
+    var baseL = project(cx - 0.028, baseY, cz + zr(0.01), theta, scale, ox, oy);
+    var baseR = project(cx + 0.028, baseY, cz + zr(-0.01), theta, scale, ox, oy);
+    var top = project(cx, trunkTop, cz, theta, scale, ox, oy);
+    ctx.beginPath();
+    ctx.moveTo(baseL[0], baseL[1]);
+    ctx.lineTo(top[0], top[1]);
+    ctx.lineTo(baseR[0], baseR[1]);
+    ctx.closePath();
+    ctx.fillStyle = colors.soilDark;
+    ctx.fill();
+    sketchLine(baseL[0], baseL[1], top[0], top[1], seed, colors.soilDark, 1, 0.8);
+    sketchLine(baseR[0], baseR[1], top[0], top[1], seed + 1, colors.soilDark, 1, 0.8);
+    drawLeafClump(cx, cz, trunkTop, r * 0.95, seed + 30, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
+    drawLeafClump(cx + r * 0.2, cz + zr(-r * 0.15), baseY + h, r * 0.72, seed + 55, theta, scale, ox, oy, colors.leafMid, colors.leafShadow);
+    drawLeafClump(cx - r * 0.12, cz + zr(r * 0.1), baseY + h * 1.08, r * 0.48, seed + 80, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
+  }
+
+  // tapered, filled blade rather than a bare stroke
+  function drawBlade(cx, cz, baseY, height, angle, seed, theta, scale, ox, oy, color) {
+    var width = 0.014;
+    var lean = Math.sin(angle) * 0.06, forward = zr(Math.cos(angle) * 0.03);
+    var baseL = project(cx - width, baseY, cz, theta, scale, ox, oy);
+    var baseR = project(cx + width, baseY, cz, theta, scale, ox, oy);
+    var tip = project(cx + lean, baseY + height, cz + forward, theta, scale, ox, oy);
+    var midL = project(cx - width * 0.4 + lean * 0.5, baseY + height * 0.55, cz + forward * 0.5, theta, scale, ox, oy);
+    var midR = project(cx + width * 0.4 + lean * 0.5, baseY + height * 0.55, cz + forward * 0.5, theta, scale, ox, oy);
+    ctx.beginPath();
+    ctx.moveTo(baseL[0], baseL[1]);
+    ctx.quadraticCurveTo(midL[0], midL[1], tip[0], tip[1]);
+    ctx.quadraticCurveTo(midR[0], midR[1], baseR[0], baseR[1]);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    sketchLine(midL[0], midL[1], tip[0], tip[1], seed, colors.leafShadow, 0.6, 0.4);
+  }
+
+  function drawGrassTuft(cx, cz, baseY, height, r, blades, seed, theta, scale, ox, oy) {
+    for (var i = 0; i < blades; i++) {
+      var a = (i / (blades - 1) - 0.5) * 1.3;
+      var bladeColor = i % 2 === 0 ? colors.leafMid : colors.leafLight;
+      var h = height * (0.75 + rand(seed + i * 3) * 0.4);
+      drawBlade(cx, cz, baseY, h, a, seed + i * 5, theta, scale, ox, oy, bladeColor);
+    }
+  }
+
+  // low, wide, densely packed groundcover hummock — shorter and flatter
+  // than a shrub, for low-height variety
+  function drawMound(cx, cz, r, h, seed, theta, scale, ox, oy) {
+    drawLeafClump(cx, cz, 1 + h * 0.55, r * 1.1, seed, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
+    drawLeafClump(cx + r * 0.12, cz + zr(-r * 0.1), 1 + h, r * 0.75, seed + 17, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
+  }
+
+  // a single pinnate fern frond: a curved central rachis (stem) with paired
+  // tapering pinnae (leaflets) branching off it — small near the base and
+  // tip, longest at mid-frond, the lance-shaped silhouette characteristic
+  // of a Polypodiopsida frond rather than a simple grass blade
+  function drawFrond(cx, cz, baseY, height, angle, seed, theta, scale, ox, oy, color) {
+    var segs = 12, droop = 0.24;
+    var pts = [];
+    for (var s = 0; s <= segs; s++) {
+      var t = s / segs;
+      var sway = Math.sin(angle) * height * 0.32 * t * t;
+      var push = Math.cos(angle) * height * 0.32 * t * t;
+      pts.push({
+        x: cx + sway,
+        y: baseY + height * t - height * droop * t * t * t,
+        z: cz + zr(push)
+      });
+    }
+    for (s = 0; s < segs; s++) {
+      var p1 = project(pts[s].x, pts[s].y, pts[s].z, theta, scale, ox, oy);
+      var p2 = project(pts[s + 1].x, pts[s + 1].y, pts[s + 1].z, theta, scale, ox, oy);
+      sketchLine(p1[0], p1[1], p2[0], p2[1], seed + s, color, 1.15 - (s / segs) * 0.75, 0.85);
+    }
+    var pairs = 9;
+    for (var k = 0; k < pairs; k++) {
+      var tp = 0.1 + (k / (pairs - 1)) * 0.82;
+      var idx = Math.min(segs, Math.round(tp * segs));
+      var basePt = pts[idx];
+      var envelope = Math.sin(tp * Math.PI); // short at base/tip, longest at mid-frond
+      var pinLen = height * 0.24 * envelope * (0.8 + rand(seed + k * 3) * 0.3);
+      var p0 = project(basePt.x, basePt.y, basePt.z, theta, scale, ox, oy);
+      [1, -1].forEach(function (side) {
+        var pinAngle = angle + side * (Math.PI / 2 + 0.3);
+        var tipX = basePt.x + Math.sin(pinAngle) * pinLen;
+        var tipZ = basePt.z + zr(Math.cos(pinAngle) * pinLen * 0.6);
+        var tipY = basePt.y + pinLen * 0.1;
+        var p1t = project(tipX, tipY, tipZ, theta, scale, ox, oy);
+        sketchLine(p0[0], p0[1], p1t[0], p1t[1], seed + 200 + k * 7 + side, color, 0.65, 0.55);
+      });
+    }
+  }
+
+  // a crown of several full pinnate fronds arching outward — Polypodiopsida-
+  // style, much larger and more distinctly fern-shaped than a grass tuft
+  function drawFern(cx, cz, baseY, height, seed, theta, scale, ox, oy) {
+    var fronds = 9;
+    for (var i = 0; i < fronds; i++) {
+      var a = (i / (fronds - 1) - 0.5) * 2.9;
+      var h = height * (0.78 + rand(seed + i * 4) * 0.45);
+      var color = i % 2 === 0 ? colors.leafMid : colors.leafShadow;
+      drawFrond(cx, cz, baseY, h, a, seed + i * 53, theta, scale, ox, oy, color);
+    }
+    drawLeafClump(cx, cz, baseY + 0.018, height * 0.16, seed + 900, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
+  }
+
+  // a few tall, slender stalks topped with a small seed head — the tallest
+  // silhouette in the bed, for height variety
+  function drawReed(cx, cz, baseY, height, seed, theta, scale, ox, oy) {
+    var stalks = 3;
+    for (var i = 0; i < stalks; i++) {
+      var a = (i / (stalks - 1) - 0.5) * 0.5;
+      var h = height * (0.85 + rand(seed + i * 7) * 0.3);
+      drawBlade(cx, cz, baseY, h, a, seed + i * 9, theta, scale, ox, oy, colors.leafMid);
+      var lean = Math.sin(a) * 0.06, forward = zr(Math.cos(a) * 0.03);
+      var tip = project(cx + lean, baseY + h, cz + forward, theta, scale, ox, oy);
+      ctx.beginPath();
+      ctx.fillStyle = colors.leafShadow;
+      ctx.ellipse(tip[0], tip[1], 1.5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawFlowerCluster(cx, cz, baseY, count, seed, theta, scale, ox, oy) {
+    for (var i = 0; i < count; i++) {
+      var a = (i / count) * Math.PI * 2 + rand(seed + i) * 0.6;
+      var reach = 0.05 + rand(seed + i * 2) * 0.03;
+      var sx = cx + Math.cos(a) * reach, sz = cz + zr(Math.sin(a) * reach * 0.82);
+      var stemH = 0.1 + rand(seed + i * 4) * 0.05;
+      var base = project(sx, baseY, sz, theta, scale, ox, oy);
+      var top = project(sx, baseY + stemH, sz, theta, scale, ox, oy);
+      sketchLine(base[0], base[1], top[0], top[1], seed + i * 9, colors.leafMid, 0.8, 0.7);
+      ctx.beginPath();
+      ctx.fillStyle = colors.bloom;
+      ctx.arc(top[0], top[1], 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // soil fills the full 600x600 top, edge to edge — a hand-wobbled square
+  // rather than a rounded bed, tucked just inside the open rim
+  function drawSoilBed(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    var inset = 0.025, segs = 6, corners = [[inset, inset], [1 - inset, inset], [1 - inset, 1 - inset], [inset, 1 - inset]];
+    var pts = [];
+    for (var s = 0; s < 4; s++) {
+      var c0 = corners[s], c1 = corners[(s + 1) % 4];
+      for (var t = 0; t < segs; t++) {
+        var a = t / segs;
+        var px = c0[0] + (c1[0] - c0[0]) * a;
+        var pz = c0[1] + (c1[1] - c0[1]) * a;
+        var j = (rand(u.gx * 41 + u.gz * 23 + s * 13 + t * 7) - 0.5) * 0.016;
+        pts.push(project(u.gx + px + j, 1.012, u.gz + pz + j, theta, scale, ox, oy));
+      }
+    }
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = colors.soil;
+    ctx.fill();
+    for (i = 0; i < pts.length; i++) {
+      var nx = pts[(i + 1) % pts.length];
+      sketchLine(pts[i][0], pts[i][1], nx[0], nx[1], 700 + i, colors.soilDark, 1, 0.55);
+    }
+    for (var k = 0; k < 46; k++) {
+      var su = inset + rand(800 + k) * (1 - inset * 2);
+      var sv = inset + rand(850 + k) * (1 - inset * 2);
+      var p = project(u.gx + su, 1.016, u.gz + sv, theta, scale, ox, oy);
+      ctx.beginPath();
+      ctx.fillStyle = colors.soilDark;
+      ctx.globalAlpha = 0.4;
+      ctx.arc(p[0], p[1], 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // dense, varied groundcover packed across the whole square — a mix of
+  // grass, low mounds, spiky ferns and the occasional tall reed, at a
+  // spread of heights, so the fill reads as a real mixed bed rather than
+  // one repeated tuft
+  function drawGroundCover(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    var COUNT = 85;
+    for (var i = 0; i < COUNT; i++) {
+      var su = 0.03 + rand(u.gx * 53 + u.gz * 29 + i * 7.1) * 0.94;
+      var sv = 0.03 + rand(u.gx * 61 + u.gz * 37 + i * 11.3) * 0.94;
+      var cx = u.gx + su, cz = u.gz + sv, seed = 4000 + i * 17;
+      var pick = rand(seed + 9);
+      if (pick < 0.5) {
+        var h = 0.035 + rand(seed) * 0.06;
+        var blades = 2 + Math.floor(rand(seed + 3) * 3);
+        drawGrassTuft(cx, cz, 1, h, 0.035, blades, seed, theta, scale, ox, oy);
+      } else if (pick < 0.72) {
+        var hm = 0.05 + rand(seed + 1) * 0.05;
+        drawMound(cx, cz, 0.045 + rand(seed + 2) * 0.02, hm, seed, theta, scale, ox, oy);
+      } else if (pick < 0.9) {
+        var hf = 0.08 + rand(seed + 4) * 0.07;
+        drawFern(cx, cz, 1, hf, seed, theta, scale, ox, oy);
+      } else {
+        var hr = 0.14 + rand(seed + 5) * 0.1;
+        drawReed(cx, cz, 1, hr, seed, theta, scale, ox, oy);
+      }
+    }
+  }
+
+  function drawPlanting(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    drawSoilBed(u, theta, view);
+    drawGroundCover(u, theta, view);
+    PLANTING.forEach(function (p, i) {
+      var cx = u.gx + p.u, cz = u.gz + p.v, seed = i * 97 + 13;
+      if (p.type === 'shrub') drawShrub(cx, cz, p.r, p.h, seed, theta, scale, ox, oy);
+      else if (p.type === 'tree') drawTree(cx, cz, 1, p.h, p.r, seed, theta, scale, ox, oy);
+      else if (p.type === 'grass') drawGrassTuft(cx, cz, 1, p.h, p.r, p.blades, seed, theta, scale, ox, oy);
+      else if (p.type === 'flower') drawFlowerCluster(cx, cz, 1, p.count, seed, theta, scale, ox, oy);
+      else if (p.type === 'fern') drawFern(cx, cz, 1, p.h, seed, theta, scale, ox, oy);
+      else if (p.type === 'mound') drawMound(cx, cz, p.r, p.h, seed, theta, scale, ox, oy);
+      else if (p.type === 'reed') drawReed(cx, cz, 1, p.h, seed, theta, scale, ox, oy);
+    });
+  }
+
+  // ---- "Option 2: Ferns" topper — the same soil bed, but planted with
+  // fern clumps only, at a spread of sizes for variety within the one shape.
+  var FERN_ANCHORS = [
+    { u: 0.16, v: 0.18, h: 0.58 },
+    { u: 0.46, v: 0.13, h: 0.48 },
+    { u: 0.78, v: 0.20, h: 0.66 },
+    { u: 0.95, v: 0.42, h: 0.44 },
+    { u: 0.08, v: 0.44, h: 0.52 },
+    { u: 0.33, v: 0.40, h: 0.70 },
+    { u: 0.60, v: 0.46, h: 0.42 },
+    { u: 0.87, v: 0.62, h: 0.56 },
+    { u: 0.20, v: 0.66, h: 0.46 },
+    { u: 0.47, v: 0.70, h: 0.62 },
+    { u: 0.72, v: 0.78, h: 0.50 },
+    { u: 0.10, v: 0.86, h: 0.40 },
+    { u: 0.38, v: 0.92, h: 0.54 },
+    { u: 0.62, v: 0.90, h: 0.45 },
+    { u: 0.90, v: 0.90, h: 0.60 }
+  ];
+
+  function drawFernGroundCover(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    var COUNT = 130;
+    for (var i = 0; i < COUNT; i++) {
+      var su = 0.02 + rand(u.gx * 71 + u.gz * 43 + i * 9.3) * 0.96;
+      var sv = 0.02 + rand(u.gx * 83 + u.gz * 59 + i * 13.7) * 0.96;
+      var cx = u.gx + su, cz = u.gz + sv, seed = 5000 + i * 19;
+      var h = 0.16 + rand(seed) * 0.24;
+      drawFern(cx, cz, 1, h, seed, theta, scale, ox, oy);
+    }
+  }
+
+  function drawFernBed(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    drawSoilBed(u, theta, view);
+    drawFernGroundCover(u, theta, view);
+    FERN_ANCHORS.forEach(function (p, i) {
+      var cx = u.gx + p.u, cz = u.gz + p.v, seed = i * 131 + 47;
+      drawFern(cx, cz, 1, p.h, seed, theta, scale, ox, oy);
+    });
+  }
+
+  // ---- "Option 3: Great Horsetail" topper — Equisetum telmateia, a
+  // single-species bed rather than a mix. Its real silhouette is a bare
+  // segmented (jointed) stem with a whorl of thin unbranched branchlets
+  // radiating out at each node — shorter toward the top, giving the whole
+  // stem a tapered, bottlebrush profile — nothing like the rounded
+  // shrub/mound lobes or the pinnate fern fronds elsewhere in this file,
+  // so it gets its own dedicated stem/whorl drawing rather than reusing
+  // drawBlade or drawFrond. Height is a literal fixed 300mm (via yr()),
+  // independent of the active unit height, same convention as the
+  // slatted screen's fixed 600/1200mm — a real physical spec, not a
+  // proportion of whatever unit size happens to be active.
+  var HORSETAIL_HEIGHT_MM = 300;
+
+  // radiates a single thin branchlet out from a stem node at `angle`
+  // (0..2π, full circle) and slightly upward — a plain straight line
+  // reads correctly here since real horsetail branchlets are themselves
+  // straight and unbranched, unlike a fern's tapering curved frond
+  function drawHorsetailBranchlet(cx, cz, nodeY, len, angle, seed, theta, scale, ox, oy) {
+    var reachX = Math.cos(angle) * len, reachZ = zr(Math.sin(angle) * len * 0.82);
+    var tipUp = len * 0.12;
+    var base = project(cx, nodeY, cz, theta, scale, ox, oy);
+    var tip = project(cx + reachX, nodeY + tipUp, cz + reachZ, theta, scale, ox, oy);
+    sketchLine(base[0], base[1], tip[0], tip[1], seed, colors.leafMid, 0.9, 0.65);
+  }
+
+  function drawHorsetailStem(cx, cz, baseY, height, seed, theta, scale, ox, oy) {
+    var topY = baseY + height, stemW = 0.006;
+    var baseL = project(cx - stemW, baseY, cz, theta, scale, ox, oy);
+    var baseR = project(cx + stemW, baseY, cz, theta, scale, ox, oy);
+    var top = project(cx, topY, cz, theta, scale, ox, oy);
+    ctx.beginPath();
+    ctx.moveTo(baseL[0], baseL[1]);
+    ctx.lineTo(top[0], top[1]);
+    ctx.lineTo(baseR[0], baseR[1]);
+    ctx.closePath();
+    ctx.fillStyle = colors.leafMid;
+    ctx.fill();
+    sketchLine(baseL[0], baseL[1], top[0], top[1], seed, colors.leafShadow, 0.8, 0.7);
+    sketchLine(baseR[0], baseR[1], top[0], top[1], seed + 1, colors.leafShadow, 0.8, 0.7);
+
+    var whorls = 3, branchlets = 6;
+    for (var w = 0; w < whorls; w++) {
+      var t = (w + 1) / (whorls + 1);
+      var nodeY = baseY + height * t;
+      var branchLen = height * 0.24 * (1 - t * 0.55); // shorter toward the top -> tapered profile
+      var nodeA = project(cx - 0.01, nodeY, cz, theta, scale, ox, oy);
+      var nodeB = project(cx + 0.01, nodeY, cz, theta, scale, ox, oy);
+      sketchLine(nodeA[0], nodeA[1], nodeB[0], nodeB[1], seed + 100 + w, colors.leafShadow, 0.6, 0.5);
+      for (var b = 0; b < branchlets; b++) {
+        var angle = (b / branchlets) * Math.PI * 2 + w * 0.4; // stagger each whorl's angles for variety
+        drawHorsetailBranchlet(cx, cz, nodeY, branchLen, angle, seed + 200 + w * 10 + b, theta, scale, ox, oy);
+      }
+    }
+  }
+
+  // grid-packed rather than hand-placed anchors like FERN_ANCHORS — real
+  // horsetail spreads as a dense clonal colony (stems from one shared
+  // rhizome, packed close), so an even grid with light jitter reads
+  // truer than a handful of scattered individual plants would. Two
+  // slightly offset stems per cell (rather than one) reads as small
+  // clumps emerging together, which is how the real colony actually grows.
+  var HORSETAIL_GRID = (function () {
+    var cols = 7, rows = 7, inset = 0.05, cells = [];
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var cu = inset + (c + 0.5) / cols * (1 - inset * 2);
+        var cv = inset + (r + 0.5) / rows * (1 - inset * 2);
+        var s = r * cols + c;
+        cells.push({
+          u: cu + (rand(s * 3 + 1) - 0.5) * 0.03,
+          v: cv + (rand(s * 3 + 2) - 0.5) * 0.03,
+          hJitter: 0.82 + rand(s * 3 + 3) * 0.34,
+          pairOffsetU: (rand(s * 3 + 4) - 0.5) * 0.018,
+          pairOffsetV: (rand(s * 3 + 5) - 0.5) * 0.018
+        });
+      }
+    }
+    return cells;
+  })();
+
+  function drawHorsetailBed(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    drawSoilBed(u, theta, view);
+    var height = yr(HORSETAIL_HEIGHT_MM / 600);
+    HORSETAIL_GRID.forEach(function (p, i) {
+      var seed = i * 89 + 31;
+      drawHorsetailStem(u.gx + p.u, u.gz + p.v, 1, height * p.hJitter, seed, theta, scale, ox, oy);
+      drawHorsetailStem(u.gx + p.u + p.pairOffsetU, u.gz + p.v + p.pairOffsetV, 1, height * (p.hJitter * 0.88), seed + 500, theta, scale, ox, oy);
+    });
+  }
+
+  // ---- alternative topper: a slatted seat deck sitting on the open top.
+  // Board width, gap and inset are fixed at their true 600-deep size (not
+  // scaled with the base unit) — on the 450-deep unit the same boards just
+  // stack fewer times, exactly like a real deck built from stock lumber
+  // rather than a shrunken photocopy. Boards run parallel to the front/back
+  // walls (full length along x) and stack front-to-back along z, so the
+  // grain reads the same direction as the walls the seat sits between.
+  function drawSeat(u, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    var insetX = 0.035;
+    var topY = 1.024, botY = 1.0;
+    var x0 = insetX, x1 = 1 - insetX;
+
+    // board depth, gap and inset calibrated at the 600-deep size, converted
+    // to raw local units via zr() so they stay the same true size on any
+    // base unit — count is however many of them actually fit
+    var insetZ = zr(0.035);
+    var gap = zr(0.016);
+    var slatD = zr((1 - 0.035 * 2 - 0.016 * 8) / 9);
+    var availableZ = 1 - insetZ * 2;
+    var count = Math.max(1, Math.floor((availableZ + gap + 1e-6) / (slatD + gap)));
+    var usedSpan = count * slatD + (count - 1) * gap;
+    var startZ = insetZ + (availableZ - usedSpan) / 2;
+
+    for (var i = 0; i < count; i++) {
+      var z0 = startZ + i * (slatD + gap);
+      var z1 = z0 + slatD;
+      var seed = 6000 + i * 41;
+
+      var p00 = project(u.gx + x0, topY, u.gz + z0, theta, scale, ox, oy);
+      var p10 = project(u.gx + x1, topY, u.gz + z0, theta, scale, ox, oy);
+      var p11 = project(u.gx + x1, topY, u.gz + z1, theta, scale, ox, oy);
+      var p01 = project(u.gx + x0, topY, u.gz + z1, theta, scale, ox, oy);
+
+      // board top, shaded slightly across its narrow width for a subtle
+      // rounded-profile look
+      var lightTone = i % 2 === 0 ? colors.wallLitTop : colors.wallMidTop;
+      var darkTone = i % 2 === 0 ? colors.wallMidBot : colors.wallShadowTop;
+      ctx.beginPath();
+      ctx.moveTo(p00[0], p00[1]);
+      ctx.lineTo(p10[0], p10[1]);
+      ctx.lineTo(p11[0], p11[1]);
+      ctx.lineTo(p01[0], p01[1]);
+      ctx.closePath();
+      var grad = ctx.createLinearGradient(p00[0], p00[1], p01[0], p01[1]);
+      grad.addColorStop(0, lightTone);
+      grad.addColorStop(1, darkTone);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // long edge (board thickness) along the far side of each board, dropping to botY
+      var q11 = project(u.gx + x1, botY, u.gz + z1, theta, scale, ox, oy);
+      var q01 = project(u.gx + x0, botY, u.gz + z1, theta, scale, ox, oy);
+      ctx.beginPath();
+      ctx.moveTo(p01[0], p01[1]);
+      ctx.lineTo(p11[0], p11[1]);
+      ctx.lineTo(q11[0], q11[1]);
+      ctx.lineTo(q01[0], q01[1]);
+      ctx.closePath();
+      ctx.fillStyle = colors.wallShadowBot;
+      ctx.fill();
+
+      // ink outline: top perimeter, long edge, and one grain line along the length
+      sketchLine(p00[0], p00[1], p10[0], p10[1], seed, colors.ink, 1, 0.75);
+      sketchLine(p10[0], p10[1], p11[0], p11[1], seed + 1, colors.ink, 1, 0.75);
+      sketchLine(p11[0], p11[1], p01[0], p01[1], seed + 2, colors.ink, 1.1, 0.85);
+      sketchLine(p01[0], p01[1], p00[0], p00[1], seed + 3, colors.ink, 1, 0.75);
+      sketchLine(q01[0], q01[1], q11[0], q11[1], seed + 4, colors.inkSoft, 0.8, 0.6);
+      var gm0 = project(u.gx + x0 + 0.05, topY, u.gz + (z0 + z1) / 2, theta, scale, ox, oy);
+      var gm1 = project(u.gx + x1 - 0.05, topY, u.gz + (z0 + z1) / 2, theta, scale, ox, oy);
+      sketchLine(gm0[0], gm0[1], gm1[0], gm1[1], seed + 5, colors.inkFaint, 0.6, 0.4);
+    }
+  }
+
+  // ---- vertical topper: a 600 (wide) x 600 (high) slatted screen standing
+  // up off a unit's front or back wall. `axis` is the wall's horizontal run,
+  // `fixed` is the coordinate that plane sits on, `out` is the outward
+  // direction the board thickness reads toward, matching each face's seam
+  // offset in FACES.
+  var SIDE_CONF = {
+    front: { axis: 'x', fixedVal: 1, out: 1 },
+    back:  { axis: 'x', fixedVal: 0, out: -1 }
+  };
+
+  // projects a point given in a wall's own (a = along the wall, y = height)
+  // coordinates, with `fixedOverride` optionally pushing it off the wall
+  // plane (for the board-thickness edge)
+  function projectOnSide(conf, u, a, y, fixedOverride, theta, scale, ox, oy) {
+    var fv = fixedOverride === undefined ? conf.fixedVal : fixedOverride;
+    var wx = conf.axis === 'x' ? u.gx + a : u.gx + fv;
+    var wz = conf.axis === 'x' ? u.gz + fv : u.gz + a;
+    return project(wx, y, wz, theta, scale, ox, oy);
+  }
+
+  // heightMM is the screen's own real height (600 or 1200mm) — independent
+  // of the active unit height, via yr(), so a 1200mm screen always renders
+  // as literally twice the height of a 600mm one regardless of unit size.
+  // Slat count scales with height too, so slat proportions stay consistent
+  // rather than a 1200mm screen just having 9 stretched-tall slats.
+  function drawScreen(u, side, heightMM, theta, view) {
+    var conf = SIDE_CONF[side];
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    var heightUnits = heightMM / 600; // 1 for 600mm, 2 for 1200mm
+    var count = Math.max(1, Math.round(9 * heightUnits)), gap = 0.02, insetA = 0.03, insetY = 0.025;
+    var a0 = insetA, a1 = 1 - insetA;
+    var usableH = yr(heightUnits) - insetY * 2;
+    var slatH = (usableH - gap * (count - 1)) / count;
+    var thick = 0.022 * conf.out;
+
+    for (var i = 0; i < count; i++) {
+      var yB = 1 + insetY + i * (slatH + gap);
+      var yT = yB + slatH;
+      var seed = 8000 + i * 41;
+
+      // bottom-left, bottom-right, top-right, top-left of this horizontal board
+      var mA = projectOnSide(conf, u, a0, yB, undefined, theta, scale, ox, oy);
+      var mB = projectOnSide(conf, u, a1, yB, undefined, theta, scale, ox, oy);
+      var mC = projectOnSide(conf, u, a1, yT, undefined, theta, scale, ox, oy);
+      var mD = projectOnSide(conf, u, a0, yT, undefined, theta, scale, ox, oy);
+
+      var lightTone = i % 2 === 0 ? colors.wallLitTop : colors.wallMidTop;
+      var darkTone = i % 2 === 0 ? colors.wallMidBot : colors.wallShadowTop;
+      ctx.beginPath();
+      ctx.moveTo(mA[0], mA[1]);
+      ctx.lineTo(mB[0], mB[1]);
+      ctx.lineTo(mC[0], mC[1]);
+      ctx.lineTo(mD[0], mD[1]);
+      ctx.closePath();
+      // shaded top (lit) to bottom (shadowed underside), like light falling from above
+      var grad = ctx.createLinearGradient(mD[0], mD[1], mA[0], mA[1]);
+      grad.addColorStop(0, lightTone);
+      grad.addColorStop(1, darkTone);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // board-edge return along the top of each slat, for a hint of thickness
+      var eD = projectOnSide(conf, u, a0, yT, conf.fixedVal + thick, theta, scale, ox, oy);
+      var eC = projectOnSide(conf, u, a1, yT, conf.fixedVal + thick, theta, scale, ox, oy);
+      ctx.beginPath();
+      ctx.moveTo(mD[0], mD[1]);
+      ctx.lineTo(eD[0], eD[1]);
+      ctx.lineTo(eC[0], eC[1]);
+      ctx.lineTo(mC[0], mC[1]);
+      ctx.closePath();
+      ctx.fillStyle = colors.wallShadowBot;
+      ctx.fill();
+
+      sketchLine(mA[0], mA[1], mB[0], mB[1], seed, colors.ink, 1, 0.7);
+      sketchLine(mB[0], mB[1], mC[0], mC[1], seed + 1, colors.ink, 1, 0.7);
+      sketchLine(mC[0], mC[1], mD[0], mD[1], seed + 2, colors.ink, 1.1, 0.85);
+      sketchLine(mD[0], mD[1], mA[0], mA[1], seed + 3, colors.ink, 1, 0.75);
+      sketchLine(mD[0], mD[1], eD[0], eD[1], seed + 4, colors.inkSoft, 0.7, 0.55);
+    }
+  }
+
+  // depth (z) and height (y) scale for the active unit size — 1 means
+  // "600mm, same as the fixed 600mm width axis." Set once per frame in
+  // draw() from state.unitDepth/state.unitHeight and read here so every
+  // caller (walls, toppers, screens) resizes together automatically,
+  // without needing to know the unit's real dimensions itself — a topper
+  // built entirely from 0..1 local-space coordinates on a unit's footprint
+  // and height therefore always renders proportioned to whatever unit size
+  // is active, with no per-topper-type size logic required.
+  var depthScale = 1;
+  var heightScale = 1;
+
+  // free rotation around all three axes — set once per frame in draw() from
+  // state.theta (yaw/Y), state.pitch (X) and state.roll (Z). project() and
+  // depthOf() both read these, so every caller rotates together without
+  // needing to know the model has three axes instead of one.
+  var pitch = -0.85;
+  var roll = 0;
+
+  // set at the end of every draw() frame, read by handleHover() below —
+  // mousemove fires far more often than draw() needs to recompute a fresh
+  // projection, so hit-testing just reuses whatever was last actually drawn
+  var hoverTheta = 0, hoverView = null, hoverUnits = [];
+
+  // rotates a point by yaw (theta, Y), then pitch (X), then roll (Z), and
+  // applies the unit's depth/height scale to z/y first — the one shared
+  // place that turns a model-space point into a camera-space point
+  function rotate3(x, y, z, theta) {
+    var wy = y * heightScale;
+    var wz = z * depthScale;
+    var cosT = Math.cos(theta), sinT = Math.sin(theta);
+    var x1 = x * cosT - wz * sinT;
+    var z1 = x * sinT + wz * cosT;
+    var y1 = wy;
+    var cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    var y2 = y1 * cosP - z1 * sinP;
+    var z2 = y1 * sinP + z1 * cosP;
+    var x2 = x1;
+    var cosR = Math.cos(roll), sinR = Math.sin(roll);
+    var x3 = x2 * cosR - y2 * sinR;
+    var y3 = x2 * sinR + y2 * cosR;
+    return [x3, y3, z2];
+  }
+
+  function project(x, y, z, theta, scale, ox, oy) {
+    var p = rotate3(x, y, z, theta);
+    return [ox + p[0] * scale, oy - p[1] * scale, p[2]];
+  }
+
+  // depth-only version for painter's-algorithm sorting, without the cost or
+  // noise of building a full screen-space point
+  function depthOf(x, y, z, theta) {
+    return rotate3(x, y, z, theta)[2];
+  }
+
+  // ---- hover hit-testing: an axonometric (affine) projection of a convex
+  // cube always projects to a convex hexagon, so the convex hull of the 8
+  // projected corners is that cube's exact on-screen silhouette — used to
+  // tell which unit, if any, is under the mouse
+  function convexHull(points) {
+    var pts = points.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var n = pts.length;
+    if (n < 3) return pts;
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    var lower = [];
+    for (var i = 0; i < n; i++) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], pts[i]) <= 0) lower.pop();
+      lower.push(pts[i]);
+    }
+    var upper = [];
+    for (var j = n - 1; j >= 0; j--) {
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], pts[j]) <= 0) upper.pop();
+      upper.push(pts[j]);
+    }
+    lower.pop();
+    upper.pop();
+    return lower.concat(upper);
+  }
+
+  function pointInPoly(px, py, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      var hit = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+      if (hit) inside = !inside;
+    }
+    return inside;
+  }
+
+  // returns the index of the unit at (gx, gz) within `units`, or -1 — used
+  // both for plain occupancy checks and, now, for comparing a neighbor's
+  // height against this unit's own at seam-culling time
+  function unitIndexAt(units, gx, gz) {
+    for (var i = 0; i < units.length; i++) {
+      if (units[i].gx === gx && units[i].gz === gz) return i;
+    }
+    return -1;
+  }
+
+  function occupied(units, gx, gz) {
+    return unitIndexAt(units, gx, gz) !== -1;
+  }
+
+  // a unit's real height in mm — every unit created since heights started
+  // baking at creation time has a concrete number here, never null; the
+  // null fallback only matters for a build file saved before that (where
+  // null meant "still tracking the live global default")
+  function unitHeightMM(j) {
+    var h = state.unitHeights[j];
+    return h == null ? state.unitHeight : h;
+  }
+
+  // scale + origin that fit the current path's footprint, whatever shape it
+  // is. `topHeight` extends the sampled box upward (to 2) so a standing
+  // screen doesn't get cropped out of frame.
+  function fitView(w, h, units, theta, topHeight) {
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var heights = topHeight ? [0, 1, 2] : [0, 1];
+    units.forEach(function (u, j) {
+      heightScale = unitHeightMM(j) / 600; // frame each unit at its own real height, not just the global default
+      [0, 1].forEach(function (cx) {
+        heights.forEach(function (cy) {
+          [0, 1].forEach(function (cz) {
+            var p = project(u.gx + cx, cy, u.gz + cz, theta, 1, 0, 0);
+            if (p[0] < minX) minX = p[0];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1];
+            if (p[1] > maxY) maxY = p[1];
+          });
+        });
+      });
+    });
+    var availW = w * 0.74;
+    var availH = h * 0.5;
+    var scale = Math.min(availW / (maxX - minX || 1), availH / (maxY - minY || 1), 92);
+    var ox = w / 2 - scale * (minX + maxX) / 2;
+    var oy = h * 0.44 - scale * (minY + maxY) / 2;
+    return { scale: scale, ox: ox, oy: oy, minX: minX, maxX: maxX, maxY: maxY };
+  }
+
+  // recording target width in real pixels — when a capture is running, the
+  // canvas's internal pixel buffer is temporarily boosted past its
+  // on-screen CSS size (captureStream() reads the buffer, not the display
+  // size), so the saved video is sharp regardless of how big the sketch pad
+  // happens to be rendered on screen. Capped so a very narrow viewport
+  // doesn't demand an absurd multiplier. Kept modest on purpose — this is
+  // flat white + thin crisp lines, not photographic detail, so 1600px/3x is
+  // already sharp; going higher only inflates the file for no visible gain.
+  var RECORD_TARGET_W = 1920;
+  var RECORD_MAX_DPR = 4;
+  // explicit bitrate so quality is predictable rather than whatever the
+  // browser's default happens to pick — 4 Mbps is enough headroom that
+  // thin cube edges stay crisp instead of turning blocky/blurry, while a
+  // multi-minute clip still comfortably fits the 16 MB host save limit
+  var RECORD_BITRATE = 4000000;
+  var RECORD_FPS = 30;
+
+  // a still image can afford a much higher multiplier than continuous video
+  // encoding can — imageExportBoost is flipped on for exactly one rendered
+  // frame by the "Save image" handler below
+  var IMAGE_TARGET_W = 3200;
+  var IMAGE_MAX_DPR = 8;
+  var imageExportBoost = false;
+
+  // resizing a <canvas> element's backing buffer while a captureStream()
+  // track is actively reading from it is unreliable in Chromium — it can
+  // corrupt or prematurely end the stream, which is exactly the "low
+  // quality" / "cuts off before the build finishes" failure mode this used
+  // to have. So the recording resolution must already be in place *before*
+  // captureStream() is ever called (see startRecording()), and must NOT be
+  // resized back down until the recorder has genuinely finished flushing.
+  //
+  // captureActive is deliberately a separate flag from state.recording:
+  // state.recording drives the UI (the pulsing dot, the timer, hiding the
+  // masthead) and turns off the instant Stop is clicked, for a responsive
+  // button. But mediaRecorder.stop() is async — the encoder can still be
+  // flushing its last frame(s) for a moment after that click. If the
+  // canvas shrinks back to on-screen size in that window (which it would,
+  // if sizing were keyed off state.recording), the tail of the clip —
+  // often the fully-completed build, the entire point of watching it — is
+  // exactly what gets corrupted or dropped. captureActive instead only
+  // turns off once mediaRecorder.onstop has actually finished running.
+  var captureActive = false;
+
+  function syncCanvasSize() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (captureActive && w > 0) {
+      dpr = Math.min(Math.max(dpr, RECORD_TARGET_W / w), RECORD_MAX_DPR);
+    } else if (imageExportBoost && w > 0) {
+      dpr = Math.min(Math.max(dpr, IMAGE_TARGET_W / w), IMAGE_MAX_DPR);
+    }
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    return { w: w, h: h, dpr: dpr };
+  }
+
+  function draw(dt) {
+    var sz = syncCanvasSize();
+    var w = sz.w, h = sz.h, dpr = sz.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // paint an explicit white background onto the canvas itself — without
+    // this the canvas is transparent and relies on the page behind it for
+    // white on screen, which captureStream() can't see: video codecs have
+    // no alpha channel, so that transparency was being encoded as black.
+    ctx.fillStyle = colors.paper || '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    var units = state.units;
+
+    // fly-around owns yaw (and pins pitch to the chosen viewpoint) while
+    // active; otherwise auto-rotate spins yaw the same way it always has
+    if (state.flyAround.active) {
+      advanceFlyAround(dt);
+    } else if (state.autoRotate && !state.dragging) {
+      state.theta += dt * 0.00028;
+    }
+    var theta = state.theta;
+    depthScale = state.unitDepth / 600;
+    heightScale = state.unitHeight / 600;
+    pitch = state.flyAround.active ? FLY_PITCH[state.flyAround.viewpoint] : state.pitch;
+    roll = state.roll;
+
+    // build animation reveals units in the order they were added, without
+    // touching the actual model — everything still frames to the *full*
+    // model so the camera doesn't jump around as units appear
+    if (state.buildAnim.playing) advanceBuildAnim(dt);
+    var renderUnits = state.buildAnim.armed
+      ? units.slice(0, Math.max(1, state.buildAnim.index))
+      : units;
+
+    // any unit may have a tall topper (planting/ferns) and/or a screen —
+    // fitView needs to know if *any* of them do, not just one selected unit
+    var hasScreen = state.screens.some(function (s) { return !!s.side; });
+    var hasTallTopper = hasScreen || state.toppers.some(function (t) { return t.type === 'planting' || t.type === 'ferns' || t.type === 'horsetail'; });
+    var view = fitView(w, h, units, theta, hasTallTopper);
+
+    drawWalls(renderUnits, theta, view); // walls, open-top rim, toppers, and screens — one shared depth-sorted pass
+
+    // hover highlight is a live-editing aid like the newest-unit accent
+    // color — never drawn into a saved recording or exported image
+    if (hoveredUnitIndex !== -1 && hoveredUnitIndex < renderUnits.length && !captureActive && !imageExportBoost) {
+      drawUnitHighlight(renderUnits[hoveredUnitIndex], hoveredUnitIndex, theta, view);
+    }
+
+    // cached for the hover tooltip (see handleHover below), which runs off
+    // mousemove rather than every draw() frame and needs the same
+    // theta/view the units were actually just drawn with to hit-test right
+    hoverTheta = theta;
+    hoverView = view;
+    hoverUnits = renderUnits;
+
+    // advanceBuildAnim / advanceFlyAround can stop themselves (build
+    // finishes, fly-around completes its rotations) without going through
+    // a button click — keep the controls in sync regardless of how the
+    // state changed
+    if (buildPlayBtn) {
+      buildPlayBtn.textContent = state.buildAnim.playing ? 'Pause' : 'Play';
+      buildPlayBtn.dataset.on = String(state.buildAnim.playing);
+    }
+    if (flyStartBtn) {
+      flyStartBtn.disabled = state.flyAround.active;
+      flyStopBtn.disabled = !state.flyAround.active;
+      flyStartBtn.dataset.on = String(state.flyAround.active);
+    }
+
+    // "Save as MP4" convenience buttons arm this so the recording stops
+    // itself the instant the animation it's capturing finishes on its own —
+    // Stop is still available too, if you want to cut it short. autoSaveOnStop
+    // additionally has mediaRecorder.onstop (below) trigger the save itself
+    // the moment the clip is ready, instead of leaving it armed and waiting
+    // for a second manual click on Save — a convenience-button click is the
+    // only gesture these two flows get, so that's the point they need to
+    // act on.
+    if (autoStopTarget === 'build' && !state.buildAnim.playing) {
+      autoStopTarget = null;
+      autoSaveOnStop = true;
+      // this frame just painted the finished build, but canvas.captureStream()
+      // grabs frames on its own internal timer, not synchronized to this
+      // draw() call — stopping immediately risks the encoder never actually
+      // getting a chance to grab that completed-build frame at all. A short
+      // delay gives it several timer ticks (at 30fps) to do so before stop().
+      setTimeout(stopRecording, 200);
+      recordStartBtn.disabled = false;
+      recordStopBtn.disabled = true;
+    } else if (autoStopTarget === 'fly' && !state.flyAround.active) {
+      autoStopTarget = null;
+      autoSaveOnStop = true;
+      setTimeout(stopRecording, 200);
+      recordStartBtn.disabled = false;
+      recordStopBtn.disabled = true;
+    }
+  }
+
+  // steps the build-animation's revealed-unit count forward on a timer;
+  // stops itself once the full run is shown
+  function advanceBuildAnim(dt) {
+    var b = state.buildAnim;
+    b.accum += dt;
+    while (b.accum >= b.stepMs && b.index < state.units.length) {
+      b.accum -= b.stepMs;
+      b.index++;
+    }
+    if (b.index >= state.units.length) {
+      b.index = state.units.length;
+      b.playing = false;
+      b.armed = false; // finished — go back to always showing the live model
+    }
+  }
+
+  // steps yaw forward for the fly-around, honoring the one-rotation /
+  // fixed-rotations / continuous-loop mode
+  function advanceFlyAround(dt) {
+    var f = state.flyAround;
+    var deltaRad = (f.degPerSec * Math.PI / 180) * (dt / 1000);
+    state.theta += deltaRad;
+    f.traveled += deltaRad;
+    var target = (f.mode === 'fixed' ? Math.max(1, f.rotations) : 1) * Math.PI * 2;
+    if (f.mode !== 'loop' && f.traveled >= target) {
+      f.active = false;
+      f.traveled = 0;
+    }
+  }
+
+  // every wall face AND every open-top rim edge of every unit, sorted
+  // together into one single back-to-front list. Sorting walls and rims
+  // separately (rims all drawn in one later pass) was what let a farther
+  // unit's rim wrongly draw on top of a nearer unit's wall, or a nearer
+  // wall wrongly bury a rim line that should still show — folding both into
+  // one global depth sort fixes both directions at once. Each entry is
+  // drawn (fill, if it has one, then its own outline) immediately in that
+  // order, so a nearer entry always paints cleanly over a farther one.
+  // toppers and screens used to be drawn in their own passes *after* every
+  // unit's walls were already finished, so a topper sitting on a farther-
+  // looking unit — or simply behind its own unit's near wall once the view
+  // was rotated or pitched enough — would draw right over a solid wall that
+  // should have hidden it. Folding a "this unit's topper" / "this unit's
+  // screen" entry into the very same depth-sorted list as the walls and rim
+  // fixes that the same way the rim fix did: everything competes for the
+  // same slot in one back-to-front order, so a nearer wall now legitimately
+  // paints over a farther topper/screen, and vice versa.
+  function drawWalls(units, theta, view) {
+    var scale = view.scale, originX = view.ox, originY = view.oy;
+    var all = [];
+    // the newest unit is normally highlighted in the accent color as a
+    // live-editing cue, but any saved output (video capture or a JPEG
+    // export) should read as a plain finished drawing, not mid-edit — so
+    // exports always fall back to the same ink color as every other unit
+    var exportingMedia = captureActive || imageExportBoost;
+    units.forEach(function (u, j) {
+      heightScale = unitHeightMM(j) / 600; // this unit's own real height, not necessarily the global default
+      var isHero = j === 0;
+      var isNewest = !exportingMedia && j === units.length - 1 && units.length > 1;
+      var lineColor = isNewest ? colors.accent : colors.sketchLine;
+      var lineWidth = isHero ? 0.8 : 0.65;
+      // a shared wall between two same-or-taller-neighbor units is treated
+      // as a non-existent interior partition (unchanged from before this
+      // unit ever had a height of its own) — but when a neighbor is
+      // *shorter*, only the overlapping portion (0 up to the neighbor's own
+      // height) is really interior; the strip above the shorter neighbor's
+      // roofline is genuinely exterior wall and has to be drawn, so that
+      // portion of the face gets clipped in rather than dropped
+      var visibleFaces = [];
+      FACES.forEach(function (face) {
+        if (!face.seam) { visibleFaces.push(face); return; }
+        var neighborJ = unitIndexAt(units, u.gx + face.seam.dx, u.gz + face.seam.dz);
+        if (neighborJ === -1) { visibleFaces.push(face); return; }
+        var thisH = unitHeightMM(j), neighborH = unitHeightMM(neighborJ);
+        if (neighborH >= thisH) return; // fully covered by the neighbor — stays interior, omitted
+        var splitRatio = neighborH / thisH;
+        var clippedVerts = face.verts.map(function (v) { return v[1] === 0 ? [v[0], splitRatio, v[2]] : v; });
+        visibleFaces.push({ verts: clippedVerts, fill: face.fill });
+      });
+      visibleFaces.forEach(function (face) {
+        var sumZ = 0;
+        face.verts.forEach(function (v) {
+          sumZ += depthOf(u.gx + v[0], v[1], u.gz + v[2], theta);
+        });
+        all.push({ u: u, j: j, face: face, lineColor: lineColor, lineWidth: lineWidth, depth: sumZ / face.verts.length });
+      });
+      TOP_LOOP.forEach(function (edge) {
+        var d = (depthOf(u.gx + edge[0][0], edge[0][1], u.gz + edge[0][2], theta) +
+                 depthOf(u.gx + edge[1][0], edge[1][1], u.gz + edge[1][2], theta)) / 2;
+        all.push({ u: u, j: j, rimEdge: edge, lineColor: lineColor, lineWidth: lineWidth, depth: d });
+      });
+
+      var topper = state.toppers[j];
+      if (topper && topper.type !== 'none') {
+        var topperDepth = depthOf(u.gx + 0.5, 1.3, u.gz + 0.5, theta);
+        all.push({ u: u, j: j, topperType: topper.type, depth: topperDepth });
+      }
+      var screen = state.screens[j];
+      if (screen && screen.side) {
+        var sConf = SIDE_CONF[screen.side];
+        var screenHeightMM = screen.height || 600;
+        // depth-sort anchor at roughly the screen's own vertical mid-point,
+        // so a tall 1200mm screen sorts correctly against nearby geometry
+        var screenMidY = 1 + yr(screenHeightMM / 600) / 2;
+        var screenDepth = depthOf(u.gx + 0.5, screenMidY, u.gz + sConf.fixedVal, theta);
+        all.push({ u: u, j: j, screenSide: screen.side, screenHeight: screenHeightMM, depth: screenDepth });
+      }
+    });
+    all.sort(function (a, b) { return b.depth - a.depth; });
+
+    all.forEach(function (fw, idx) {
+      var u = fw.u;
+      // entries are interleaved across units in depth order, so heightScale
+      // has to be re-set per entry (via fw.j) rather than once per unit —
+      // pass 1's per-unit setting only lasted for that unit's own iteration
+      heightScale = unitHeightMM(fw.j) / 600;
+
+      if (fw.rimEdge) {
+        var ra = project(u.gx + fw.rimEdge[0][0], fw.rimEdge[0][1], u.gz + fw.rimEdge[0][2], theta, scale, originX, originY);
+        var rb = project(u.gx + fw.rimEdge[1][0], fw.rimEdge[1][1], u.gz + fw.rimEdge[1][2], theta, scale, originX, originY);
+        sketchLine(ra[0], ra[1], rb[0], rb[1], fw.j * 53 + idx * 11, fw.lineColor, fw.lineWidth);
+        return;
+      }
+
+      if (fw.topperType) {
+        if (fw.topperType === 'planting') drawPlanting(u, theta, view);
+        else if (fw.topperType === 'ferns') drawFernBed(u, theta, view);
+        else if (fw.topperType === 'horsetail') drawHorsetailBed(u, theta, view);
+        else if (fw.topperType === 'seat') drawSeat(u, theta, view);
+        return;
+      }
+
+      if (fw.screenSide) {
+        drawScreen(u, fw.screenSide, fw.screenHeight, theta, view);
+        return;
+      }
+
+      var pts = fw.face.verts.map(function (v) {
+        return project(u.gx + v[0], v[1], u.gz + v[2], theta, scale, originX, originY);
+      });
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.closePath();
+      ctx.fillStyle = colors[fw.face.fill || 'wallLitTop']; // solid white, except the floor's faint grey tint
+      ctx.fill();
+
+      for (var e = 0; e < 4; e++) {
+        var pa = pts[e], pb = pts[(e + 1) % 4];
+        sketchLine(pa[0], pa[1], pb[0], pb[1], fw.j * 53 + idx * 11 + e * 3.7, fw.lineColor, fw.lineWidth);
+      }
+    });
+  }
+
+  // ---- hover highlight: a light fill + bold outline over whichever unit
+  // the cursor is currently over, so it's visually obvious which unit any
+  // click-to-place action (planting/seating/screening/height) would apply
+  // to. Drawn fresh every frame from the *current* theta/view (not a
+  // cached hover projection) so it stays correctly placed on the model
+  // even while auto-rotate or fly-around keeps turning the camera between
+  // mouse movements. Reuses the exact same convex-hull silhouette
+  // hitTestUnit() uses, so the highlighted shape always matches what a
+  // click would actually hit.
+  function drawUnitHighlight(u, idx, theta, view) {
+    var scale = view.scale, ox = view.ox, oy = view.oy;
+    heightScale = unitHeightMM(idx) / 600;
+    var corners2d = [];
+    for (var cx = 0; cx <= 1; cx++) {
+      for (var cy = 0; cy <= 1; cy++) {
+        for (var cz = 0; cz <= 1; cz++) {
+          var p = project(u.gx + cx, cy, u.gz + cz, theta, scale, ox, oy);
+          corners2d.push([p[0], p[1]]);
+        }
+      }
+    }
+    var hull = convexHull(corners2d);
+    if (hull.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(hull[0][0], hull[0][1]);
+    for (var i = 1; i < hull.length; i++) ctx.lineTo(hull[i][0], hull[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = colors.accentSoft;
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = colors.accent;
+    ctx.stroke();
+  }
+
+  function loop(ts) {
+    if (!loop.last) loop.last = ts;
+    // clamp to a sane max per frame — if the tab was backgrounded, lost
+    // focus, or a frame just took unusually long, a single huge dt could
+    // otherwise make a timed animation (build steps, fly-around rotation)
+    // fast-forward to completion within one frame, which for a "Save as
+    // MP4" capture would mean it finishes before MediaRecorder ever gets
+    // a single frame to write
+    var dt = Math.min(ts - loop.last, 100);
+    loop.last = ts;
+    draw(dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---- drag to rotate: horizontal drag = yaw (Y axis), vertical drag =
+  // pitch (X axis); roll (Z axis) has its own slider below since a single
+  // 2D drag can't carry a third independent axis ----
+  function pointerDown(x, y) {
+    state.dragging = true;
+    state.lastX = x; state.lastY = y;
+    pointerMoved = 0; // reset the click-vs-drag distance tracker (see pointerUp)
+    canvas.style.cursor = 'grabbing';
+  }
+  function pointerMove(x, y) {
+    if (!state.dragging) return;
+    var dx = x - state.lastX, dy = y - state.lastY;
+    state.lastX = x; state.lastY = y;
+    pointerMoved += Math.abs(dx) + Math.abs(dy);
+    state.theta += dx * 0.008;
+    state.pitch += dy * 0.008;
+  }
+  // a "click" (place a topper) vs a "drag" (orbit) are told apart by how
+  // far the pointer actually travelled between down and up — a real click
+  // wiggles a pixel or two at most, a deliberate orbit drag travels much
+  // further. This lets both gestures share the same canvas without a mode
+  // switch: dragging still orbits normally even while placement is armed.
+  var pointerMoved = 0;
+  var CLICK_MOVE_THRESHOLD = 6;
+  function pointerUp(e) {
+    state.dragging = false;
+    canvas.style.cursor = state.placeMode ? 'crosshair' : 'grab';
+    if (state.placeMode && pointerMoved < CLICK_MOVE_THRESHOLD && e) {
+      applyPlacementAtPoint(e.clientX, e.clientY);
+    }
+  }
+
+  // ---- shared hit-test: which unit (if any) is under a given screen
+  // point, using the same projection drawWalls() last actually rendered
+  // with (cached into hoverTheta/hoverView/hoverUnits at the end of
+  // draw()). An axonometric projection of a convex cube is itself always
+  // convex, so the convex hull of its 8 projected corners is that unit's
+  // exact on-screen silhouette. Shared by the hover tooltip and by
+  // click-to-place so both always agree on what's under the cursor.
+  function hitTestUnit(clientX, clientY) {
+    if (!hoverView) return -1;
+    var rect = canvas.getBoundingClientRect();
+    var mx = clientX - rect.left, my = clientY - rect.top;
+    var best = -1, bestDepth = Infinity;
+    for (var j = 0; j < hoverUnits.length; j++) {
+      var u = hoverUnits[j];
+      heightScale = unitHeightMM(j) / 600; // this unit's own silhouette, not the global default
+      var corners2d = [];
+      var depthSum = 0;
+      for (var cx = 0; cx <= 1; cx++) {
+        for (var cy = 0; cy <= 1; cy++) {
+          for (var cz = 0; cz <= 1; cz++) {
+            var p = project(u.gx + cx, cy, u.gz + cz, hoverTheta, hoverView.scale, hoverView.ox, hoverView.oy);
+            corners2d.push([p[0], p[1]]);
+            depthSum += p[2];
+          }
+        }
+      }
+      var hull = convexHull(corners2d);
+      if (!pointInPoly(mx, my, hull)) continue;
+      var depth = depthSum / corners2d.length;
+      if (depth < bestDepth) { bestDepth = depth; best = j; }
+    }
+    return best;
+  }
+
+  // ---- hover: shows which unit number is under the cursor, and which
+  // unit (if any) is currently "active" for click-to-place, via
+  // hoveredUnitIndex — read every frame by drawUnitHighlight() below so
+  // the highlight tracks rotation even while the cursor sits still.
+  // Skipped while dragging (orbiting) or recording/exporting, since both
+  // the tooltip and the highlight are live-editing aids that don't belong
+  // in a saved clip or image, or make sense mid-orbit-drag.
+  var hoveredUnitIndex = -1;
+  function handleHover(clientX, clientY) {
+    if (state.dragging || state.recording || imageExportBoost || !hoverView) {
+      unitHoverTip.hidden = true;
+      hoveredUnitIndex = -1;
+      return;
+    }
+    var best = hitTestUnit(clientX, clientY);
+    hoveredUnitIndex = best;
+    if (best === -1) {
+      unitHoverTip.hidden = true;
+      return;
+    }
+    // topper/screen labels reuse TOPPER_LABEL/SCREEN_LABEL (the same strings
+    // the CSV export uses), just with the "Option N: " prefix trimmed —
+    // that numbering is only meaningful next to its own dropdown, not here
+    var topper = state.toppers[best];
+    var screen = state.screens[best];
+    var accessories = [];
+    if (topper && topper.type !== 'none') {
+      accessories.push(TOPPER_LABEL[topper.type].replace(/^Option \d+:\s*/, ''));
+    }
+    if (screen && screen.side) {
+      accessories.push('Screen ' + SCREEN_LABEL[screen.side] + ' ' + (screen.height || 600) + 'mm');
+    }
+    var accessoryText = accessories.length ? (' · ' + accessories.join(', ')) : '';
+    unitHoverTip.textContent = 'Unit ' + pad3(best + 1) + (best === 0 ? ' · reference' : '') +
+      ' · ' + state.unitDepth + 'd × ' + unitHeightMM(best) + 'h' + accessoryText;
+    unitHoverTip.hidden = false;
+  }
+
+  // ---- place by click: applies whichever accessory category is currently
+  // armed (state.placeMode) to whichever unit is under the click. Planting
+  // and Seating both write to the same per-unit toppers[] slot that every
+  // other part of the app reads (a unit's open top is one thing at a
+  // time); Screening writes to screens[] on whichever face is selected.
+  // Always writing straight into state.toppers[]/state.screens[] keeps this
+  // in sync with the component summary and every render pass automatically
+  // — there's no separate state to fall out of sync.
+  var placeStatusRevertTimer = null;
+  function applyPlacementAtPoint(clientX, clientY) {
+    var mode = state.placeMode;
+    var statusEl = placeStatusEls[mode];
+    var index = hitTestUnit(clientX, clientY);
+    if (index === -1) {
+      statusEl.textContent = 'No unit under the cursor.';
+      return;
+    }
+    pushUndo();
+    var label;
+    if (mode === 'planting') {
+      state.toppers[index] = { type: state.plantingOption };
+      label = TOPPER_LABEL[state.plantingOption] || 'None';
+    } else if (mode === 'seating') {
+      state.toppers[index] = { type: state.seatingOption === 'seat' ? 'seat' : 'none' };
+      label = state.seatingOption === 'seat' ? TOPPER_LABEL.seat : 'None';
+    } else if (mode === 'screening') {
+      var screenOn = state.screeningOption === 'screen600' || state.screeningOption === 'screen1200';
+      var heightMM = state.screeningOption === 'screen1200' ? 1200 : 600;
+      var side = screenOn ? state.screeningFace : null;
+      state.screens[index] = { side: side, height: heightMM };
+      label = side ? ('Slatted screen ' + heightMM + 'mm (' + side + ')') : 'None';
+    } else if (mode === 'unitHeight') {
+      // a single unit's own real height, independent of the Base Units
+      // "Height (next unit)" dropdown — that one only ever affects units
+      // created after it's set; this reaches back into the existing build
+      state.unitHeights[index] = state.unitHeightPlaceMM;
+      label = state.unitHeightPlaceMM + 'mm';
+    }
+    refreshXlsxLink();
+    updateBuildMetrics();
+    statusEl.textContent = label + ' → Unit ' + pad3(index + 1) + '.';
+    // briefly show the confirmation, then fall back to the standing
+    // instruction — the status line always says something, it's just
+    // "here's what to do" most of the time and "here's what just happened"
+    // right after a click
+    clearTimeout(placeStatusRevertTimer);
+    placeStatusRevertTimer = setTimeout(function () {
+      statusEl.textContent = PLACE_IDLE_TEXT[mode];
+    }, 2500);
+  }
+
+  canvas.addEventListener('pointerdown', function (e) { canvas.setPointerCapture(e.pointerId); pointerDown(e.clientX, e.clientY); });
+  canvas.addEventListener('pointermove', function (e) { pointerMove(e.clientX, e.clientY); handleHover(e.clientX, e.clientY); });
+  canvas.addEventListener('pointerup', function (e) { pointerUp(e); });
+  canvas.addEventListener('pointercancel', function (e) { pointerUp(e); });
+  canvas.addEventListener('pointerleave', function () { unitHoverTip.hidden = true; hoveredUnitIndex = -1; });
+
+  // ---- controls ----
+  var dec = document.getElementById('dec');
+  var inc = document.getElementById('inc');
+  var countVal = document.getElementById('countVal');
+  var rotateToggle = document.getElementById('rotateToggle');
+  var rotateLabel = document.getElementById('rotateLabel');
+  var newBuildBtn = document.getElementById('newBuildBtn');
+  var directionSelect = document.getElementById('directionSelect');
+  var attachUnitSelect = document.getElementById('attachUnit');
+  var attachFaceSelect = document.getElementById('attachFace');
+  var attachAddBtn = document.getElementById('attachAddBtn');
+  var attachDeleteBtn = document.getElementById('attachDeleteBtn');
+  var attachStatus = document.getElementById('attachStatus');
+  var undoBtn = document.getElementById('undoBtn');
+  var undoStatus = document.getElementById('undoStatus');
+  var rollSlider = document.getElementById('rollSlider');
+  var resetViewBtn = document.getElementById('resetView');
+  var unitHeightSelect = document.getElementById('unitHeight');
+  var unitDepthSelect = document.getElementById('unitDepth');
+  var unitSizeLabel = document.getElementById('unitSizeLabel');
+  var plantingOptionSelect = document.getElementById('plantingOption');
+  var plantingPlaceStatus = document.getElementById('plantingPlaceStatus');
+  var seatingOptionSelect = document.getElementById('seatingOption');
+  var seatingPlaceStatus = document.getElementById('seatingPlaceStatus');
+  var screeningOptionSelect = document.getElementById('screeningOption');
+  var screeningFaceSelect = document.getElementById('screeningFace');
+  var screeningPlaceStatus = document.getElementById('screeningPlaceStatus');
+  var buildPlayBtn = document.getElementById('buildPlayBtn');
+  var buildStopBtn = document.getElementById('buildStopBtn');
+  var buildResetBtn = document.getElementById('buildResetBtn');
+  var buildSpeedSlider = document.getElementById('buildSpeed');
+  var buildSpeedLabel = document.getElementById('buildSpeedLabel');
+  var buildStartIndexInput = document.getElementById('buildStartIndex');
+  var buildStartFromBtn = document.getElementById('buildStartFromBtn');
+  var saveImageBtn = document.getElementById('saveImageBtn');
+  var saveImageStatus = document.getElementById('saveImageStatus');
+  var flyViewpointSelect = document.getElementById('flyViewpoint');
+  var flySpeedSlider = document.getElementById('flySpeed');
+  var flySpeedLabel = document.getElementById('flySpeedLabel');
+  var flyModeSelect = document.getElementById('flyMode');
+  var flyRotationsInput = document.getElementById('flyRotations');
+  var flyStartBtn = document.getElementById('flyStartBtn');
+  var flyStopBtn = document.getElementById('flyStopBtn');
+  var buildSaveMp4Btn = document.getElementById('buildSaveMp4Btn');
+  var flySaveMp4Btn = document.getElementById('flySaveMp4Btn');
+  var exportXlsxBtn = document.getElementById('exportXlsxBtn');
+  var exportXlsxStatus = document.getElementById('exportXlsxStatus');
+  var metricBuildArea = document.getElementById('metricBuildArea');
+  var metricBuildLinear = document.getElementById('metricBuildLinear');
+  var metricPlantedArea = document.getElementById('metricPlantedArea');
+  var saveBuildBtn = document.getElementById('saveBuildBtn');
+  var loadBuildBtn = document.getElementById('loadBuildBtn');
+  var loadBuildInput = document.getElementById('loadBuildInput');
+  var saveBuildStatus = document.getElementById('saveBuildStatus');
+  var exportObjBtn = document.getElementById('exportObjBtn');
+  var exportObjStatus = document.getElementById('exportObjStatus');
+  var attachHeightSelect = document.getElementById('attachHeight');
+  var unitHeightPlaceSelect = document.getElementById('unitHeightPlaceSelect');
+  var unitHeightPlaceStatus = document.getElementById('unitHeightPlaceStatus');
+
+  // set by the two "Save as MP4" convenience buttons: which animation, if
+  // any, should trigger stopRecording() the moment it finishes on its own
+  var autoStopTarget = null; // null | 'build' | 'fly'
+  // true only when the upcoming stopRecording() came from a "Save as MP4"
+  // convenience button auto-finishing — tells mediaRecorder.onstop to save
+  // the clip itself rather than just arming Save and waiting for a second
+  // click that convenience-button flow never asks the user to make
+  var autoSaveOnStop = false;
+
+  function pad3(n) { return ('00' + n).slice(-3); }
+
+  // a plain <a role="button"> only auto-activates on Enter, and only once
+  // it has an href — this makes Enter/Space behave like a real button
+  // regardless, for the two anchor-styled download buttons
+  function makeAnchorKeyable(el) {
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.click();
+      }
+    });
+  }
+
+  // keeps the small dimension readout in sync with whatever depth/height
+  // is currently selected — depth applies to the whole build immediately
+  // (it's still one shared value), height only applies to whichever unit
+  // gets created next (stepper + or Add Unit's "Match build default"),
+  // hence the differently-worded halves of this label
+  function syncUnitSizeLabel() {
+    unitSizeLabel.textContent = '600w × ' + state.unitDepth + 'd (whole build) × ' + state.unitHeight + 'h (next unit)';
+  }
+
+  unitHeightSelect.addEventListener('change', function () {
+    state.unitHeight = parseInt(this.value, 10);
+    syncUnitSizeLabel();
+    refreshXlsxLink();
+  });
+
+  unitDepthSelect.addEventListener('change', function () {
+    state.unitDepth = parseInt(this.value, 10);
+    syncUnitSizeLabel();
+    refreshXlsxLink();
+    updateBuildMetrics(); // depth feeds directly into every area figure
+  });
+
+  // ---- Base Accessories: Planting / Seating / Screening each get their
+  // own "choose an option" dropdown — no separate arm/disarm button. Simply
+  // touching a category's dropdown (or, for Screening, its face dropdown)
+  // makes click-to-place for that category the active one, since a category
+  // is only ever useful to click once you've told it what to apply. That
+  // naturally keeps only one category "live" at a time too — picking a new
+  // one always supersedes whichever was live before, so a click is never
+  // ambiguous about which accessory it's placing (see applyPlacementAtPoint
+  // below). "None" is a valid pick too, for clearing a unit's slot by click.
+  var PLACE_IDLE_TEXT = {
+    planting: 'Click a unit in the view to apply.',
+    seating: 'Click a unit in the view to apply.',
+    screening: 'Choose a face, then click a unit in the view to apply.',
+    unitHeight: 'Click a unit in the view to apply — changes only that one unit, not the whole build.'
+  };
+  var placeStatusEls = { planting: plantingPlaceStatus, seating: seatingPlaceStatus, screening: screeningPlaceStatus, unitHeight: unitHeightPlaceStatus };
+
+  function armPlaceMode(mode) {
+    state.placeMode = mode;
+    canvas.style.cursor = mode ? 'crosshair' : 'grab';
+  }
+
+  plantingOptionSelect.addEventListener('change', function () {
+    state.plantingOption = this.value;
+    armPlaceMode('planting');
+  });
+  seatingOptionSelect.addEventListener('change', function () {
+    state.seatingOption = this.value;
+    armPlaceMode('seating');
+  });
+  screeningOptionSelect.addEventListener('change', function () {
+    state.screeningOption = this.value;
+    armPlaceMode('screening');
+  });
+  screeningFaceSelect.addEventListener('change', function () {
+    state.screeningFace = this.value;
+    armPlaceMode('screening');
+  });
+  // separate from the Base Units "Height (next unit)" dropdown, which only
+  // affects units created from that point on — this one reaches back and
+  // changes the height of a single unit already standing in the build
+  unitHeightPlaceSelect.addEventListener('change', function () {
+    state.unitHeightPlaceMM = parseInt(this.value, 10);
+    armPlaceMode('unitHeight');
+  });
+
+  function rotateLeft90(dir) {
+    // quarter turn counter-clockwise in grid space
+    return { dx: -dir.dz, dz: dir.dx };
+  }
+  function rotateRight90(dir) {
+    // quarter turn clockwise in grid space
+    return { dx: dir.dz, dz: -dir.dx };
+  }
+
+  // grid offset for each of a cube's four side faces — the same mapping
+  // FACES uses for seam-culling, reused here so "add to this face" and
+  // "these two modules touch" always agree
+  var FACE_DIR = { front: { dx: 0, dz: 1 }, back: { dx: 0, dz: -1 }, left: { dx: -1, dz: 0 }, right: { dx: 1, dz: 0 } };
+
+  // editing the actual model always takes it out of "replay mode" — so
+  // adding or removing a unit is always visible immediately, never hidden
+  // behind a build-animation position left over from an earlier Play/Reset
+  function disarmBuildAnim() {
+    state.buildAnim.armed = false;
+    state.buildAnim.playing = false;
+    state.buildAnim.accum = 0;
+  }
+
+  // ---- general undo: a full history stack, not a single-purpose "undo
+  // the last delete" — every build-changing action (add, remove, delete,
+  // new build, and any click-to-place including the per-unit height
+  // change below) snapshots the whole model first, so Undo always walks
+  // straight back one action at a time, all the way to the very first
+  // unit if repeated. Capped generously rather than unbounded so a very
+  // long session doesn't grow this without limit.
+  var undoStack = [];
+  var UNDO_MAX = 300;
+
+  function snapshotState() {
+    return {
+      units: state.units.map(function (u) { return { gx: u.gx, gz: u.gz }; }),
+      dirHistory: state.dirHistory.map(function (d) { return { dx: d.dx, dz: d.dz }; }),
+      direction: state.direction,
+      toppers: state.toppers.map(function (t) { return { type: t.type }; }),
+      screens: state.screens.map(function (s) { return { side: s.side, height: s.height }; }),
+      unitHeights: state.unitHeights.slice()
+    };
+  }
+
+  function updateUndoAvailability() {
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+  }
+
+  // called at the point in each mutating function where the action is
+  // *certain* to happen — after every early-return guard, never before —
+  // so a rejected/no-op action (e.g. "already at the 100-unit cap") never
+  // pushes a useless snapshot that Undo would silently do nothing on
+  function pushUndo() {
+    undoStack.push(snapshotState());
+    if (undoStack.length > UNDO_MAX) undoStack.shift();
+    updateUndoAvailability();
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return false;
+    var snap = undoStack.pop();
+    state.units = snap.units;
+    state.dirHistory = snap.dirHistory;
+    state.direction = snap.direction;
+    directionSelect.value = snap.direction;
+    state.toppers = snap.toppers;
+    state.screens = snap.screens;
+    state.unitHeights = snap.unitHeights;
+    disarmBuildAnim();
+    updateUndoAvailability();
+    refresh();
+    return true;
+  }
+
+  function pushNewUnit(next, dir, heightOverrideMM) {
+    state.units.push(next);
+    state.dirHistory.push(dir);
+    state.toppers.push({ type: 'none' });
+    state.screens.push({ side: null, height: 600 });
+    state.unitHeights.push(heightOverrideMM == null ? null : heightOverrideMM);
+    disarmBuildAnim();
+  }
+
+  function addUnit() {
+    if (state.units.length >= 100) return;
+    var lastDir = state.dirHistory[state.dirHistory.length - 1];
+    var dir = lastDir;
+    if (state.direction === 'right') dir = rotateRight90(lastDir);
+    else if (state.direction === 'left') dir = rotateLeft90(lastDir);
+    var last = state.units[state.units.length - 1];
+    var next = { gx: last.gx + dir.dx, gz: last.gz + dir.dz };
+    if (occupied(state.units, next.gx, next.gz)) return; // would overlap an existing module
+    pushUndo();
+    // bakes in whatever the Height dropdown currently shows — so changing
+    // it, then pressing +, is how heights vary along a linear sequence;
+    // units already built stay exactly as they were, unaffected
+    pushNewUnit(next, dir, state.unitHeight);
+    // a turn is a one-off nudge for this cube only — heading always settles
+    // back to Straight On afterward rather than compounding on every + click
+    state.direction = 'straight';
+    directionSelect.value = 'straight';
+  }
+
+  // attaches a new cube directly to a chosen face of any existing unit —
+  // not just the last one deployed, so the run can branch out from
+  // anywhere already built rather than only ever extending from its tip.
+  // heightOverrideMM lets this one new unit stand taller or shorter than
+  // the rest of the run (depth always matches the shared build depth —
+  // only height can differ between neighbors); null follows the global
+  // Unit Size height, same as every stepper-added unit always has.
+  function addUnitAtFace(sourceIndex, face, heightOverrideMM) {
+    if (state.units.length >= 100) return 'limit';
+    var src = state.units[sourceIndex];
+    if (!src) return 'no-source';
+    var dir = FACE_DIR[face];
+    var next = { gx: src.gx + dir.dx, gz: src.gz + dir.dz };
+    if (occupied(state.units, next.gx, next.gz)) return 'occupied';
+    pushUndo();
+    pushNewUnit(next, dir, heightOverrideMM);
+    return 'ok';
+  }
+
+  function removeUnit() {
+    if (state.units.length <= 1) return;
+    pushUndo();
+    state.units.pop();
+    state.dirHistory.pop();
+    state.toppers.pop();
+    state.screens.pop();
+    state.unitHeights.pop();
+    disarmBuildAnim();
+  }
+
+  // removes any one unit by index — unlike the stepper's "–" (which only
+  // ever pops the last unit added), this can drop a unit from the middle of
+  // a branched run. Unit 001 stays protected as the reference module: other
+  // units' dirHistory entries are only meaningful relative to it, and it's
+  // what every "· reference" label in the pickers refers to. Restoring a
+  // deleted unit is just Undo now, rather than its own dedicated button —
+  // one history mechanism instead of two overlapping ones.
+  function deleteUnitAt(index) {
+    if (index === 0) return 'reference';
+    if (state.units.length <= 1) return 'only-unit';
+    if (index < 0 || index >= state.units.length) return 'invalid';
+    pushUndo();
+    state.units.splice(index, 1);
+    state.dirHistory.splice(index, 1);
+    state.toppers.splice(index, 1);
+    state.screens.splice(index, 1);
+    state.unitHeights.splice(index, 1);
+    disarmBuildAnim();
+    return 'ok';
+  }
+
+  // clears the whole run back to a single reference module, ready to start
+  // a fresh configuration — separate from Reset (which only rewinds the
+  // build-step animation, leaving the model itself untouched)
+  function clearBuild() {
+    pushUndo();
+    state.units = [{ gx: 0, gz: 0 }];
+    state.dirHistory = [{ dx: 1, dz: 0 }];
+    state.direction = 'straight';
+    directionSelect.value = 'straight';
+    state.toppers = [{ type: 'none' }];
+    state.screens = [{ side: null, height: 600 }];
+    state.unitHeights = [state.unitHeight]; // bakes in whatever the Height dropdown shows right now
+    disarmBuildAnim();
+  }
+
+  function refresh() {
+    var count = state.units.length;
+    countVal.textContent = pad3(count);
+    dec.disabled = count <= 1;
+    inc.disabled = count >= 100;
+    syncAttachUnitOptions();
+    buildStartIndexInput.max = String(count);
+    if (parseInt(buildStartIndexInput.value, 10) > count) buildStartIndexInput.value = String(count);
+    syncUnitSizeLabel();
+    refreshXlsxLink();
+    refreshBuildFileLink();
+    updateBuildMetrics();
+    // no mesh recompute here — the OBJ mesh (unlike the cheap CSV/JSON
+    // text above) gets data-heavier as seat/screen slat counts and
+    // planting/ferns/horsetail geometry grow, so it's deliberately only
+    // ever rebuilt when the Export Build button is actually hovered,
+    // focused, or clicked (see armObjFallback below) — never on every
+    // unit add/remove or accessory change. Just drop any already-armed
+    // fallback link so the next hover rebuilds it from the current model
+    // rather than serving stale geometry.
+    if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+    exportObjBtn.removeAttribute('href');
+    exportObjBtn.removeAttribute('download');
+  }
+
+  dec.addEventListener('click', function () { removeUnit(); refresh(); });
+  inc.addEventListener('click', function () { addUnit(); refresh(); });
+
+  // clears the whole run — destructive, so the first click just arms it
+  // ("Confirm?") and a second click within 4s actually clears; anything
+  // else (a timeout, or building on) cancels the arm
+  var newBuildArmed = false;
+  var newBuildArmTimer = null;
+  newBuildBtn.addEventListener('click', function () {
+    if (!newBuildArmed) {
+      newBuildArmed = true;
+      newBuildBtn.textContent = 'Confirm new build?';
+      newBuildArmTimer = setTimeout(function () {
+        newBuildArmed = false;
+        newBuildBtn.textContent = 'New build';
+      }, 4000);
+      return;
+    }
+    clearTimeout(newBuildArmTimer);
+    newBuildArmed = false;
+    newBuildBtn.textContent = 'New build';
+    clearBuild();
+    refresh();
+  });
+
+  rotateToggle.addEventListener('click', function () {
+    state.autoRotate = !state.autoRotate;
+    rotateToggle.dataset.on = String(state.autoRotate);
+    rotateToggle.setAttribute('aria-pressed', String(state.autoRotate));
+    rotateLabel.textContent = state.autoRotate ? 'Rotating' : 'Auto-rotate';
+  });
+
+  directionSelect.addEventListener('change', function () {
+    state.direction = this.value;
+  });
+
+  // rebuilds the "add unit to build" dropdown, same viewer/editor pattern as
+  // the topper and screen pickers — this is the function that lets a new
+  // unit attach to any face of any existing unit, not just the last one
+  function syncAttachUnitOptions() {
+    var prev = attachUnitSelect.value === '' ? state.units.length - 1 : parseInt(attachUnitSelect.value, 10);
+    attachUnitSelect.innerHTML = '';
+    state.units.forEach(function (u, i) {
+      var opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = 'Build ' + pad3(i + 1) + (i === 0 ? ' · reference' : '');
+      attachUnitSelect.appendChild(opt);
+    });
+    var next = prev;
+    if (next >= state.units.length || next < 0) next = state.units.length - 1;
+    attachUnitSelect.value = String(next);
+  }
+
+  attachAddBtn.addEventListener('click', function () {
+    var sourceIndex = parseInt(attachUnitSelect.value, 10);
+    var face = attachFaceSelect.value;
+    // "Match build default" bakes in whatever the Height dropdown shows
+    // right now, same as the stepper does — not a live link, so a later
+    // change to that dropdown won't retroactively resize this unit either
+    var heightOverride = attachHeightSelect.value === '' ? state.unitHeight : parseInt(attachHeightSelect.value, 10);
+    var result = addUnitAtFace(sourceIndex, face, heightOverride);
+    if (result === 'ok') {
+      attachStatus.textContent = 'Added.';
+      refresh();
+    } else if (result === 'occupied') {
+      attachStatus.textContent = 'That face is already built against — pick another.';
+    } else if (result === 'limit') {
+      attachStatus.textContent = 'Run is at the 100-build limit.';
+    } else {
+      attachStatus.textContent = '';
+    }
+  });
+
+  attachDeleteBtn.addEventListener('click', function () {
+    var index = parseInt(attachUnitSelect.value, 10);
+    var result = deleteUnitAt(index);
+    if (result === 'ok') {
+      attachStatus.textContent = 'Deleted. Use Undo above to bring it back.';
+      refresh();
+    } else if (result === 'reference') {
+      attachStatus.textContent = 'Can’t delete Unit 001 — it’s the reference module.';
+    } else if (result === 'only-unit') {
+      attachStatus.textContent = 'At least one unit must remain.';
+    } else {
+      attachStatus.textContent = '';
+    }
+  });
+
+  // general undo — one history stack for every build-changing action
+  // (add/delete/new-build/click-to-place, including the per-unit height
+  // change), walking back one step per click/press all the way to the
+  // start of the session if repeated
+  var undoStatusRevertTimer = null;
+  function performUndo() {
+    if (undo()) {
+      undoStatus.textContent = 'Undone.';
+    } else {
+      undoStatus.textContent = 'Nothing to undo.';
+    }
+    clearTimeout(undoStatusRevertTimer);
+    undoStatusRevertTimer = setTimeout(function () { undoStatus.textContent = ''; }, 2000);
+  }
+
+  undoBtn.addEventListener('click', performUndo);
+
+  // Ctrl+Z (Cmd+Z on Mac) — ignored while focus is in a text field/select
+  // so the browser's own native undo in that field isn't hijacked, and
+  // ignored during a capture/export for the same reason the hover aids are
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'z' && e.key !== 'Z') return;
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    var activeTag = document.activeElement && document.activeElement.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+    if (state.recording || imageExportBoost) return;
+    e.preventDefault();
+    performUndo();
+  });
+
+  rollSlider.addEventListener('input', function () {
+    state.roll = (parseFloat(this.value) || 0) * Math.PI / 180;
+  });
+
+  resetViewBtn.addEventListener('click', function () {
+    state.theta = 0.62 + Math.PI;
+    state.pitch = -0.85; // back to the same default the build starts with
+    state.roll = 0;
+    rollSlider.value = 0;
+    stopFlyAround();
+  });
+
+  // ---- build-step animation: reveals units[] in the order they were
+  // added. Independent of video capture — combine the two manually (Record,
+  // then Play, Stop either whenever) to save it as a clip.
+  function setBuildPlaying(playing) {
+    state.buildAnim.playing = playing;
+    buildPlayBtn.textContent = playing ? 'Pause' : 'Play';
+    buildPlayBtn.dataset.on = String(playing);
+  }
+
+  buildPlayBtn.addEventListener('click', function () {
+    if (!state.buildAnim.playing && (!state.buildAnim.armed || state.buildAnim.index >= state.units.length)) {
+      state.buildAnim.index = 1; // replay from the start once it's finished (or first press)
+    }
+    state.buildAnim.armed = true;
+    setBuildPlaying(!state.buildAnim.playing);
+  });
+
+  buildResetBtn.addEventListener('click', function () {
+    state.buildAnim.index = 1;
+    state.buildAnim.accum = 0;
+    state.buildAnim.armed = true;
+    setBuildPlaying(false);
+  });
+
+  buildSpeedSlider.addEventListener('input', function () {
+    state.buildAnim.stepMs = parseInt(this.value, 10);
+    buildSpeedLabel.textContent = this.value + ' ms/step';
+  });
+
+  // build part of the run by hand first (Add/Attach), then jump the
+  // animation to start from that unit instead of always replaying from the
+  // very first module — lets a clip focus on just the later growth
+  function startBuildFrom(n) {
+    var count = state.units.length;
+    if (!n || n < 1) n = 1;
+    if (n > count) n = count;
+    state.buildAnim.index = n;
+    state.buildAnim.accum = 0;
+    state.buildAnim.armed = true;
+    setBuildPlaying(true);
+  }
+
+  buildStartFromBtn.addEventListener('click', function () {
+    startBuildFrom(parseInt(buildStartIndexInput.value, 10));
+  });
+
+  // Stop: pauses the build animation exactly where it is (unlike Reset,
+  // which rewinds) and, if a "Save as MP4" capture is running against the
+  // build, stops that too so the clip so far is ready to Save — Play then
+  // carries the build on from the same point rather than replaying it
+  buildStopBtn.addEventListener('click', function () {
+    setBuildPlaying(false);
+    if (state.recording && autoStopTarget === 'build') {
+      autoStopTarget = null;
+      stopRecording();
+      recordStartBtn.disabled = false;
+      recordStopBtn.disabled = true;
+    }
+  });
+
+  // ---- 360 fly-around: auto-yaws at a fixed preset elevation. Same
+  // record-then-save pattern as the build animation for MP4 output.
+  function stopFlyAround() {
+    state.flyAround.active = false;
+    state.flyAround.traveled = 0;
+    flyStartBtn.disabled = false;
+    flyStopBtn.disabled = true;
+  }
+
+  flyViewpointSelect.addEventListener('change', function () {
+    state.flyAround.viewpoint = this.value;
+  });
+
+  flySpeedSlider.addEventListener('input', function () {
+    state.flyAround.degPerSec = parseInt(this.value, 10);
+    flySpeedLabel.textContent = this.value + '°/s';
+  });
+
+  flyModeSelect.addEventListener('change', function () {
+    state.flyAround.mode = this.value;
+    flyRotationsInput.style.display = this.value === 'fixed' ? '' : 'none';
+    // a continuous loop never finishes on its own, so there's no natural
+    // point to stop-and-save a recording of it
+    flySaveMp4Btn.disabled = this.value === 'loop';
+  });
+
+  flyRotationsInput.addEventListener('input', function () {
+    state.flyAround.rotations = Math.max(1, parseInt(this.value, 10) || 1);
+  });
+
+  function startFlyAround() {
+    state.flyAround.viewpoint = flyViewpointSelect.value;
+    state.flyAround.degPerSec = parseInt(flySpeedSlider.value, 10);
+    state.flyAround.mode = flyModeSelect.value;
+    state.flyAround.rotations = Math.max(1, parseInt(flyRotationsInput.value, 10) || 1);
+    state.flyAround.traveled = 0;
+    state.flyAround.active = true;
+    state.autoRotate = false;
+    rotateToggle.dataset.on = 'false';
+    rotateToggle.setAttribute('aria-pressed', 'false');
+    rotateLabel.textContent = 'Auto-rotate';
+    flyStartBtn.disabled = true;
+    flyStopBtn.disabled = false;
+  }
+
+  flyStartBtn.addEventListener('click', startFlyAround);
+  flyStopBtn.addEventListener('click', stopFlyAround);
+
+  // ---- component summary export: a real anchor whose href/download are
+  // set inside the click handler, then left to the browser's own default
+  // navigation — the same pattern used for the video Save button, since a
+  // script-driven click on a throwaway anchor is what embedded/sandboxed
+  // views are most likely to silently swallow.
+  var TOPPER_LABEL = { planting: 'Option 1: General planting', ferns: 'Option 2: Ferns', horsetail: 'Option 3: Great Horsetail', seat: 'Option 3: Slatted seating', none: 'None' };
+  var SCREEN_LABEL = { front: 'Front', back: 'Back', none: 'None' };
+
+  // every module is fixed at 600mm along the axis it extends the run in,
+  // regardless of heading or branch, so "linear metres of build" is just
+  // unit count x 0.6m; footprint area depends on the (single, global) unit
+  // depth, which along with height is choosable from 300-900mm. Shared by
+  // the Build Metrics readout and the CSV export so the two can never
+  // drift apart. Planting/Ferns/Great Horsetail are all "planted" toppers
+  // for this rollup — three distinct options under the one Planting
+  // dropdown, not three separate categories.
+  var MODULE_SPAN_M = 0.6;
+  function computeBuildMetrics() {
+    var footprintM2 = MODULE_SPAN_M * (state.unitDepth / 1000);
+    var totalUnits = state.units.length;
+    var plantingUnits = state.toppers.filter(function (t) {
+      return t.type === 'planting' || t.type === 'ferns' || t.type === 'horsetail';
+    }).length;
+    return {
+      footprintM2: footprintM2,
+      totalUnits: totalUnits,
+      plantingUnits: plantingUnits,
+      buildAreaM2: totalUnits * footprintM2,
+      buildLinearM: totalUnits * MODULE_SPAN_M,
+      plantedAreaM2: plantingUnits * footprintM2
+    };
+  }
+
+  function fmtMetric(n) { return n.toFixed(2); }
+
+  function updateBuildMetrics() {
+    var m = computeBuildMetrics();
+    metricBuildArea.textContent = fmtMetric(m.buildAreaM2) + ' m²';
+    metricBuildLinear.textContent = fmtMetric(m.buildLinearM) + ' m';
+    metricPlantedArea.textContent = fmtMetric(m.plantedAreaM2) + ' m²';
+  }
+
+  // returns the raw grid of cell values (numbers and strings mixed) — the
+  // XLSX writer below decides per-cell whether to emit a true numeric cell
+  // or a text cell, so this stays format-agnostic rather than baking in
+  // any particular file format's escaping rules
+  function buildSummaryRows() {
+    var topperCounts = { planting: 0, ferns: 0, horsetail: 0, seat: 0, none: 0 };
+    state.toppers.forEach(function (t) { topperCounts[t.type] = (topperCounts[t.type] || 0) + 1; });
+    var screenCounts = { front: 0, back: 0, none: 0 };
+    var screenHeightCounts = { 600: 0, 1200: 0 };
+    state.screens.forEach(function (s) {
+      screenCounts[s.side || 'none'] = (screenCounts[s.side || 'none'] || 0) + 1;
+      if (s.side) screenHeightCounts[s.height || 600] = (screenHeightCounts[s.height || 600] || 0) + 1;
+    });
+
+    var metrics = computeBuildMetrics();
+    var footprintM2 = metrics.footprintM2;
+    var totalUnits = metrics.totalUnits;
+    var plantingUnits = metrics.plantingUnits;
+    var seatingUnits = topperCounts.seat;
+
+    function fmt(n) { return n.toFixed(2); }
+
+    var rows = [];
+
+    rows.push(['UNIT-BY-UNIT LIST']);
+    rows.push(['Unit', 'Grid position (x,z)', 'Height (mm)', 'Topper', 'Screen']);
+    state.units.forEach(function (u, i) {
+      var topperType = (state.toppers[i] && state.toppers[i].type) || 'none';
+      var s = state.screens[i];
+      var screenLabel = s && s.side ? (SCREEN_LABEL[s.side] + ' ' + (s.height || 600) + 'mm') : 'None';
+      var unitH = state.unitHeights[i] == null ? state.unitHeight : state.unitHeights[i];
+      var heightLabel = unitH + (unitH === state.unitHeight ? ' (matches current default)' : ' (differs from current default)');
+      rows.push([
+        'Unit ' + pad3(i + 1) + (i === 0 ? ' (reference)' : ''),
+        u.gx + ',' + u.gz,
+        heightLabel,
+        TOPPER_LABEL[topperType],
+        screenLabel
+      ]);
+    });
+
+    rows.push([]);
+    rows.push(['CUBE COMPONENTS']);
+    rows.push(['Component', 'Quantity']);
+    rows.push(['Unit size (w x d x default h, mm)', '600 x ' + state.unitDepth + ' x ' + state.unitHeight]);
+    rows.push(['Unit footprint (m2 each)', fmt(footprintM2)]);
+    rows.push(['Base panels (1 per unit)', totalUnits]);
+    rows.push(['Wall panels (4 per unit)', totalUnits * 4]);
+    rows.push(['Topper - General planting', topperCounts.planting]);
+    rows.push(['Topper - Ferns', topperCounts.ferns]);
+    rows.push(['Topper - Great Horsetail', topperCounts.horsetail]);
+    rows.push(['Topper - Slatted seating', topperCounts.seat]);
+    rows.push(['Topper - None', topperCounts.none]);
+    rows.push(['Screen - Front', screenCounts.front]);
+    rows.push(['Screen - Back', screenCounts.back]);
+    rows.push(['Screen - None', screenCounts.none]);
+    rows.push(['Screen - 600mm high', screenHeightCounts[600]]);
+    rows.push(['Screen - 1200mm high', screenHeightCounts[1200]]);
+
+    rows.push([]);
+    rows.push(['SUMMARY']);
+    rows.push(['Item', 'Value']);
+    rows.push(['Total units', totalUnits]);
+    rows.push(['Total footprint area of build (m2)', fmt(totalUnits * footprintM2)]);
+    rows.push(['Total linear metres of build (m)', fmt(totalUnits * MODULE_SPAN_M)]);
+    rows.push(['Linear metres of planting (m)', fmt(plantingUnits * MODULE_SPAN_M)]);
+    rows.push(['Linear metres of seating (m)', fmt(seatingUnits * MODULE_SPAN_M)]);
+    rows.push(['Area of planting (m2)', fmt(plantingUnits * footprintM2)]);
+    rows.push(['Area of seating (m2)', fmt(seatingUnits * footprintM2)]);
+
+    // per-unit footprint stated as a plain dimension (matches how the depth
+    // is chosen in the UI) rather than only m2, since that's the form the
+    // question "how much room does one planted/seated unit take up" is
+    // usually asked in — plus which option is currently selected, since the
+    // footprint is the same 600 x depth regardless of which of that
+    // category's options you've picked
+    var footprintDim = '600 x ' + state.unitDepth + 'mm';
+    rows.push(['Planting footprint per unit', footprintDim + ' — ' + (TOPPER_LABEL[state.plantingOption] || 'None')]);
+    rows.push(['Seating footprint per unit', footprintDim + ' — ' + (state.seatingOption === 'seat' ? TOPPER_LABEL.seat : 'None')]);
+
+    return rows;
+  }
+
+  // ---- hand-written XLSX (Wavefront-style approach, same idea as the OBJ
+  // export): a real .xlsx is just a ZIP archive of a handful of small XML
+  // parts — no external library needed to produce one correctly. A ZIP
+  // stored with compression method 0 ("store", i.e. uncompressed entries)
+  // is a fully valid ZIP that Excel opens exactly the same as a deflated
+  // one; skipping compression avoids needing a DEFLATE implementation for
+  // a spreadsheet this small.
+  var CRC32_TABLE = (function () {
+    var table = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+  function crc32(bytes) {
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // builds a minimal, valid ZIP (store-only) from {name, data(Uint8Array)}
+  // entries — local file header + data per entry, then the central
+  // directory, then the end-of-central-directory record, exactly per the
+  // PKZIP spec's required minimum
+  function buildZipStore(files, mimeType) {
+    var textEncoder = new TextEncoder();
+    var localParts = [], centralParts = [], offset = 0;
+    files.forEach(function (f) {
+      var nameBytes = textEncoder.encode(f.name);
+      var data = f.data;
+      var crc = crc32(data);
+      var size = data.length;
+
+      var lh = new Uint8Array(30 + nameBytes.length);
+      var ldv = new DataView(lh.buffer);
+      ldv.setUint32(0, 0x04034b50, true);  // local file header signature
+      ldv.setUint16(4, 20, true);          // version needed
+      ldv.setUint16(6, 0, true);           // flags
+      ldv.setUint16(8, 0, true);           // compression = store
+      ldv.setUint16(10, 0, true);          // mod time
+      ldv.setUint16(12, 0, true);          // mod date
+      ldv.setUint32(14, crc, true);
+      ldv.setUint32(18, size, true);       // compressed size
+      ldv.setUint32(22, size, true);       // uncompressed size
+      ldv.setUint16(26, nameBytes.length, true);
+      ldv.setUint16(28, 0, true);          // extra field length
+      lh.set(nameBytes, 30);
+      localParts.push(lh, data);
+
+      var ch = new Uint8Array(46 + nameBytes.length);
+      var cdv = new DataView(ch.buffer);
+      cdv.setUint32(0, 0x02014b50, true);  // central directory header signature
+      cdv.setUint16(4, 20, true);          // version made by
+      cdv.setUint16(6, 20, true);          // version needed
+      cdv.setUint16(8, 0, true);
+      cdv.setUint16(10, 0, true);
+      cdv.setUint16(12, 0, true);
+      cdv.setUint16(14, 0, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, size, true);
+      cdv.setUint32(24, size, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint16(30, 0, true);          // extra length
+      cdv.setUint16(32, 0, true);          // comment length
+      cdv.setUint16(34, 0, true);          // disk number start
+      cdv.setUint16(36, 0, true);          // internal attrs
+      cdv.setUint32(38, 0, true);          // external attrs
+      cdv.setUint32(42, offset, true);     // offset of this entry's local header
+      ch.set(nameBytes, 46);
+      centralParts.push(ch);
+
+      offset += lh.length + data.length;
+    });
+    var centralStart = offset;
+    var centralSize = centralParts.reduce(function (s, p) { return s + p.length; }, 0);
+    var eocd = new Uint8Array(22);
+    var edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054b50, true);   // end of central directory signature
+    edv.setUint16(4, 0, true);
+    edv.setUint16(6, 0, true);
+    edv.setUint16(8, files.length, true);
+    edv.setUint16(10, files.length, true);
+    edv.setUint32(12, centralSize, true);
+    edv.setUint32(16, centralStart, true);
+    edv.setUint16(20, 0, true);           // comment length
+    return new Blob(localParts.concat(centralParts, [eocd]), { type: mimeType });
+  }
+
+  function escapeXml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // 0-based column index -> spreadsheet column letters (0=A, 25=Z, 26=AA...)
+  function xlsxColLetter(n) {
+    var s = '', i = n + 1;
+    while (i > 0) {
+      var rem = (i - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      i = Math.floor((i - 1) / 26);
+    }
+    return s;
+  }
+
+  // a cell writes as a true numeric cell (right-aligned, usable in a SUM())
+  // when it already is a JS number, or is a clean numeric string (the
+  // fmt() results elsewhere in this file, e.g. "0.36") — everything else,
+  // including numbers embedded in descriptive text like "0,0" or "600
+  // (matches current default)", stays a text cell, which is what those
+  // actually are
+  function xlsxCellIsNumeric(v) {
+    if (typeof v === 'number') return isFinite(v);
+    if (typeof v === 'string' && v.trim() !== '') return isFinite(Number(v));
+    return false;
+  }
+
+  function buildSheetXml(rows) {
+    var xml = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'];
+    rows.forEach(function (row, ri) {
+      var r = ri + 1;
+      if (!row || !row.length) { xml.push('<row r="' + r + '"/>'); return; }
+      xml.push('<row r="' + r + '">');
+      row.forEach(function (cell, ci) {
+        if (cell === '' || cell == null) return; // OOXML allows sparse rows; an omitted cell is just blank
+        var ref = xlsxColLetter(ci) + r;
+        if (xlsxCellIsNumeric(cell)) {
+          xml.push('<c r="' + ref + '"><v>' + Number(cell) + '</v></c>');
+        } else {
+          xml.push('<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escapeXml(String(cell)) + '</t></is></c>');
+        }
+      });
+      xml.push('</row>');
+    });
+    xml.push('</sheetData></worksheet>');
+    return xml.join('');
+  }
+
+  var XLSX_CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+  var XLSX_RELS_ROOT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+  var XLSX_WORKBOOK = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheets><sheet name="Component Summary" sheetId="1" r:id="rId1"/></sheets>' +
+    '</workbook>';
+  var XLSX_WORKBOOK_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+  var XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>' +
+    '</styleSheet>';
+
+  function makeXlsxBlob() {
+    var textEncoder = new TextEncoder();
+    var rows = buildSummaryRows();
+    var files = [
+      { name: '[Content_Types].xml', data: textEncoder.encode(XLSX_CONTENT_TYPES) },
+      { name: '_rels/.rels', data: textEncoder.encode(XLSX_RELS_ROOT) },
+      { name: 'xl/workbook.xml', data: textEncoder.encode(XLSX_WORKBOOK) },
+      { name: 'xl/_rels/workbook.xml.rels', data: textEncoder.encode(XLSX_WORKBOOK_RELS) },
+      { name: 'xl/styles.xml', data: textEncoder.encode(XLSX_STYLES) },
+      { name: 'xl/worksheets/sheet1.xml', data: textEncoder.encode(buildSheetXml(rows)) }
+    ];
+    return buildZipStore(files, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+
+  // Every other download in this file that's confirmed to work in Edge
+  // (record build's Save button, the two Save-as-MP4 buttons) arms its
+  // anchor's real href from code that runs *before and independent of* the
+  // eventual click — a mediaRecorder.onstop callback, not the click handler
+  // itself. window.claude.downloads.save() is the *only* thing in the real
+  // Claude host that ever produces a real file — the platform's own type
+  // contract says outright "Frame code never downloads directly," meaning
+  // this artifact's frame is structurally incapable of writing a file to
+  // disk on its own, full stop, regardless of how or when an <a download>
+  // anchor is armed or clicked.
+  //
+  // .xlsx is not in the host's save allowlist at all (base or extended) —
+  // same structural restriction the OBJ export hits — so the host-save
+  // path below writes the real XLSX bytes under a .txt name instead; the
+  // fallback anchor path (reachable only outside the sandboxed host) uses
+  // the real .xlsx extension directly, since it's a genuine browser
+  // download, not subject to the host's allowlist.
+  var xlsxUrl = null;
+
+  function refreshXlsxLink() {
+    var blob = makeXlsxBlob();
+    if (xlsxUrl) URL.revokeObjectURL(xlsxUrl);
+    xlsxUrl = URL.createObjectURL(blob);
+    exportXlsxBtn.href = xlsxUrl;
+    exportXlsxBtn.download = 'Component Summary ' + Date.now() + '.xlsx';
+  }
+
+  // in-flight guard only — NOT a "give up on the host after one failure"
+  // flag. An earlier version of this file latched a permanent stuck flag
+  // after any failed attempt and fell back to the plain anchor for the
+  // rest of the session — but that anchor genuinely cannot download at
+  // all inside the real Claude host, so once stuck, every future click
+  // silently did nothing. Always retry the real host path on every click.
+  var xlsxSaving = false;
+
+  exportXlsxBtn.addEventListener('click', function (e) {
+    if (window.claude && window.claude.downloads) {
+      e.preventDefault();
+      if (xlsxSaving) return;
+      xlsxSaving = true;
+      var blob = makeXlsxBlob();
+      var filename = 'Component Summary ' + Date.now() + '.txt';
+      exportXlsxStatus.textContent = 'Saving…';
+      var settled = false;
+      var watchdog = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        xlsxSaving = false;
+        exportXlsxStatus.textContent = 'Save is taking too long — click Save as XLSX again to retry.';
+      }, 6000);
+      window.claude.downloads.save({ filename: filename, data: blob }).then(function () {
+        if (settled) return;
+        settled = true;
+        xlsxSaving = false;
+        exportXlsxStatus.textContent = 'Saved as a .txt file containing valid XLSX data — rename the extension to .xlsx before opening in Excel.';
+        setTimeout(function () { exportXlsxStatus.textContent = ''; }, 6000);
+      }).catch(function (err) {
+        if (settled) return;
+        settled = true;
+        xlsxSaving = false;
+        var code = err && err.code;
+        if (code === 'declined') { exportXlsxStatus.textContent = 'Save cancelled — click Save as XLSX to try again.'; return; }
+        if (code === 'rate_limited') { exportXlsxStatus.textContent = 'Still waiting on the last save prompt — try again in a moment.'; return; }
+        if (code === 'too_large') { exportXlsxStatus.textContent = 'Summary is too large to save — trim the build and try again.'; return; }
+        exportXlsxStatus.textContent = 'Save failed (' + (code || 'unknown error') + ') — click Save as XLSX to retry.';
+      });
+      return;
+    }
+    // fallback path — only reachable when window.claude is genuinely
+    // absent (this page opened standalone, outside the artifact host),
+    // where a plain anchor click really does download normally, with the
+    // real .xlsx extension already armed by refreshXlsxLink() above
+    exportXlsxStatus.textContent = 'Check your browser’s downloads — saved as .xlsx.';
+  });
+  makeAnchorKeyable(exportXlsxBtn);
+
+  // ---- Save Build: a re-importable, re-editable snapshot of the build
+  // (unit grid, sizes, toppers, screens) as plain JSON — .json is in the
+  // host's *base* allowlist (same set as mp4/jpg/txt), so unlike the CSV
+  // export above this one saves under its real extension with no rename
+  // workaround needed. Same host-save-with-watchdog-then-anchor-fallback
+  // architecture as every other download in this file.
+  var SAVE_BUILD_IDLE_TEXT = saveBuildStatus.textContent;
+
+  function serializeBuild() {
+    return {
+      format: 'urbios-build',
+      version: 1,
+      unitHeight: state.unitHeight,
+      unitDepth: state.unitDepth,
+      direction: state.direction,
+      units: state.units.map(function (u) { return { gx: u.gx, gz: u.gz }; }),
+      dirHistory: state.dirHistory.map(function (d) { return { dx: d.dx, dz: d.dz }; }),
+      toppers: state.toppers.map(function (t) { return { type: t.type }; }),
+      screens: state.screens.map(function (s) { return { side: s.side, height: s.height }; }),
+      // null means "follow unitHeight" — same as everywhere else this field
+      // is used; a file saved before per-unit heights existed simply won't
+      // have this array at all, which the load side already treats as "no
+      // unit has an override," matching its behavior before this existed
+      unitHeights: state.unitHeights.slice()
+    };
+  }
+
+  function makeBuildJsonBlob() {
+    return new Blob([JSON.stringify(serializeBuild(), null, 2)], { type: 'application/json' });
+  }
+
+  var buildJsonUrl = null;
+  function refreshBuildFileLink() {
+    var blob = makeBuildJsonBlob();
+    if (buildJsonUrl) URL.revokeObjectURL(buildJsonUrl);
+    buildJsonUrl = URL.createObjectURL(blob);
+    saveBuildBtn.href = buildJsonUrl;
+    saveBuildBtn.download = 'URBIOS Build ' + Date.now() + '.json';
+  }
+
+  // in-flight guard only, not a permanent "give up on the host" latch —
+  // see the identical comment on csvSaving above for why: the anchor
+  // fallback below cannot download at all inside the real Claude host, so
+  // latching a stuck flag after one failure would silently break every
+  // future click rather than actually retrying.
+  var saveBuildSaving = false;
+
+  saveBuildBtn.addEventListener('click', function (e) {
+    if (window.claude && window.claude.downloads) {
+      e.preventDefault();
+      if (saveBuildSaving) return;
+      saveBuildSaving = true;
+      var blob = makeBuildJsonBlob();
+      var filename = 'URBIOS Build ' + Date.now() + '.json';
+      saveBuildStatus.textContent = 'Saving…';
+      var settled = false;
+      var watchdog = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        saveBuildSaving = false;
+        saveBuildStatus.textContent = 'Save is taking too long — click Save build again to retry.';
+      }, 6000);
+      window.claude.downloads.save({ filename: filename, data: blob }).then(function () {
+        if (settled) return;
+        settled = true;
+        saveBuildSaving = false;
+        saveBuildStatus.textContent = 'Saved. Use Load build… to bring this file back in later.';
+        setTimeout(function () { saveBuildStatus.textContent = SAVE_BUILD_IDLE_TEXT; }, 4000);
+      }).catch(function (err) {
+        if (settled) return;
+        settled = true;
+        saveBuildSaving = false;
+        var code = err && err.code;
+        if (code === 'declined') { saveBuildStatus.textContent = 'Save cancelled — click Save build to try again.'; return; }
+        if (code === 'rate_limited') { saveBuildStatus.textContent = 'Still waiting on the last save prompt — try again in a moment.'; return; }
+        if (code === 'too_large') { saveBuildStatus.textContent = 'Build is too large to save — trim it and try again.'; return; }
+        saveBuildStatus.textContent = 'Save failed (' + (code || 'unknown error') + ') — click Save build to retry.';
+      });
+      return;
+    }
+    // fallback path — only reachable when window.claude is genuinely
+    // absent (this page opened standalone, outside the artifact host)
+    saveBuildStatus.textContent = 'Check your browser’s downloads — saved as .json.';
+  });
+  makeAnchorKeyable(saveBuildBtn);
+
+  loadBuildBtn.addEventListener('click', function () {
+    loadBuildInput.value = '';
+    loadBuildInput.click();
+  });
+  makeAnchorKeyable(loadBuildBtn);
+
+  loadBuildInput.addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try {
+        data = JSON.parse(reader.result);
+      } catch (err) {
+        saveBuildStatus.textContent = 'That file isn’t valid JSON — load cancelled.';
+        return;
+      }
+      if (!data || data.format !== 'urbios-build' || !Array.isArray(data.units) || data.units.length < 1) {
+        saveBuildStatus.textContent = 'That doesn’t look like a URBIOS build file — load cancelled.';
+        return;
+      }
+      pushUndo(); // loading a file replaces the whole build — still one undoable step
+      state.units = data.units.map(function (u) { return { gx: u.gx | 0, gz: u.gz | 0 }; });
+      state.dirHistory = (Array.isArray(data.dirHistory) ? data.dirHistory : []).map(function (d) { return { dx: d.dx, dz: d.dz }; });
+      while (state.dirHistory.length < state.units.length) state.dirHistory.push({ dx: 1, dz: 0 });
+      state.dirHistory.length = state.units.length;
+      state.toppers = (Array.isArray(data.toppers) ? data.toppers : []).map(function (t) { return { type: (t && t.type) || 'none' }; });
+      while (state.toppers.length < state.units.length) state.toppers.push({ type: 'none' });
+      state.toppers.length = state.units.length;
+      state.screens = (Array.isArray(data.screens) ? data.screens : []).map(function (s) { return { side: (s && s.side) || null, height: (s && s.height) || 600 }; });
+      while (state.screens.length < state.units.length) state.screens.push({ side: null, height: 600 });
+      state.screens.length = state.units.length;
+      // absent entirely on files saved before per-unit heights existed; a
+      // null entry can also appear in a file saved by the older "null
+      // tracks the live default" build of this app — either way, bake it
+      // to a concrete number now (the file's own saved default height),
+      // since height no longer tracks the dropdown live once a unit exists
+      var loadedDefaultHeight = data.unitHeight || 600;
+      state.unitHeights = (Array.isArray(data.unitHeights) ? data.unitHeights : []).map(function (h) { return h == null ? loadedDefaultHeight : (h | 0); });
+      while (state.unitHeights.length < state.units.length) state.unitHeights.push(loadedDefaultHeight);
+      state.unitHeights.length = state.units.length;
+      state.unitHeight = data.unitHeight || 600;
+      state.unitDepth = data.unitDepth || 600;
+      unitHeightSelect.value = String(state.unitHeight);
+      unitDepthSelect.value = String(state.unitDepth);
+      state.direction = data.direction || 'straight';
+      directionSelect.value = state.direction;
+      disarmBuildAnim();
+      refresh();
+      saveBuildStatus.textContent = 'Build loaded (' + state.units.length + ' unit' + (state.units.length === 1 ? '' : 's') + ').';
+      setTimeout(function () { saveBuildStatus.textContent = SAVE_BUILD_IDLE_TEXT; }, 4000);
+    };
+    reader.readAsText(file);
+  });
+
+  // ---- Export Build: real solid geometry (walls + floor, seat decking,
+  // screen slats, and planting/ferns proxy plants — positioned and sized
+  // to true millimetres) as a Wavefront OBJ mesh — the one 3D interchange
+  // format read natively or near-natively by every major CAD app (AutoCAD,
+  // Revit, SketchUp, Rhino, Fusion 360), graphics tool (Blender) and
+  // VR/real-time engine (Unity, Unreal) in common use, and simple enough
+  // to hand-write correctly without a library (unlike FBX) — glTF/GLB is
+  // the better fit for VR/real-time specifically but has weak or no native
+  // support in most CAD apps, so OBJ is the broadest common denominator
+  // across all three categories.
+  //
+  // Walls/floor/seat/screen reuse the sketch's own parametric box layouts
+  // directly, just run in millimetres instead of screen pixels. Planting
+  // has no volumetric equivalent in the sketch at all (it's hand-drawn
+  // 2D line art), so each plant type gets its own small proxy built from
+  // several pushTaperedPost() calls — several rounded lobes for a shrub,
+  // a trunk with layered canopy cones for a tree, several leaning blade
+  // posts for grass/reeds, stems standing distinctly taller than the bed
+  // for flowers, and — the one deliberately different silhouette — a wide
+  // fan of long leaning ribs with short pinnae side-spurs for ferns,
+  // giving them a spiky architectural form the rounded/straight proxies
+  // don't share. To keep the file a reasonable size, planting/ferns export
+  // the curated named anchor plants only, not the sketch's dense random
+  // groundcover fill (85–130 extra tufts per unit) — the exported bed is
+  // deliberately thinner than the on-screen one, not a 1:1 copy of it.
+  //
+  // .obj is not in the host's save allowlist at all (base or extended) —
+  // same structural restriction CSV hit earlier — so the host-save path
+  // below writes valid OBJ text under a .txt name; the fallback anchor
+  // path (reachable only outside the sandboxed host) uses the real .obj
+  // extension directly since it's a genuine browser download, not subject
+  // to the host's allowlist.
+  //
+  // Geometry is computed lazily, only when Export Build is actually
+  // clicked — never on every animation frame or state change — since a
+  // mesh with dozens of boxes and, for planting, hundreds of small tapered
+  // posts per unit is real work, and there's no reason to keep it "hot"
+  // between exports.
+  var BOX_CORNER_ORDER = ['c000', 'c100', 'c010', 'c110', 'c001', 'c101', 'c011', 'c111'];
+
+  // appends one box's 8 vertices + 5 faces (open-top: floor + 4 walls) to
+  // `lines`, using and advancing the shared file-global vertex counter
+  // OBJ needs — every solid in this export (unit shells, seat boards,
+  // screen slats) is ultimately just this same box shape at a different
+  // size and position, so this is the one mesh primitive the exporter needs
+  function pushBoxGeometry(lines, vCountRef, x0, y0, z0, x1, y1, z1) {
+    var corners = {
+      c000: [x0, y0, z0], c100: [x1, y0, z0], c010: [x0, y1, z0], c110: [x1, y1, z0],
+      c001: [x0, y0, z1], c101: [x1, y0, z1], c011: [x0, y1, z1], c111: [x1, y1, z1]
+    };
+    BOX_CORNER_ORDER.forEach(function (k) {
+      var c = corners[k];
+      lines.push('v ' + c[0].toFixed(1) + ' ' + c[1].toFixed(1) + ' ' + c[2].toFixed(1));
+    });
+    var base = vCountRef.n + 1; // OBJ vertex indices are 1-based and file-global
+    function idx(k) { return base + BOX_CORNER_ORDER.indexOf(k); }
+    lines.push('f ' + idx('c000') + ' ' + idx('c100') + ' ' + idx('c101') + ' ' + idx('c001')); // floor
+    lines.push('f ' + idx('c001') + ' ' + idx('c101') + ' ' + idx('c111') + ' ' + idx('c011')); // front
+    lines.push('f ' + idx('c100') + ' ' + idx('c000') + ' ' + idx('c010') + ' ' + idx('c110')); // back
+    lines.push('f ' + idx('c000') + ' ' + idx('c001') + ' ' + idx('c011') + ' ' + idx('c010')); // left
+    lines.push('f ' + idx('c101') + ' ' + idx('c100') + ' ' + idx('c110') + ' ' + idx('c111')); // right
+    vCountRef.n += BOX_CORNER_ORDER.length;
+  }
+
+  // a tapered post between two points, `sides`-gonal in cross-section —
+  // the one primitive every plant proxy below is built from. rBase/rTop
+  // near zero closes that end to a single point instead of a degenerate
+  // ring, so the same call makes a cylinder (rBase≈rTop), a cone
+  // (rTop≈0), or a leaning tapered blade/frond (base and top not
+  // vertically aligned) with no special-casing at the call site. Rings
+  // are always drawn in the horizontal (X/Z) plane rather than truly
+  // perpendicular to a leaning axis — at the thin radii these shapes use,
+  // that's visually indistinguishable and avoids needing a full 3D
+  // perpendicular-basis calculation for what's ultimately reference
+  // geometry, not a precision model.
+  function pushTaperedPost(lines, vCountRef, base, top, rBase, rTop, sides) {
+    sides = sides || 6;
+    var hasBaseRing = rBase > 0.001, hasTopRing = rTop > 0.001;
+    var i, ang, cu, su, baseIdxs = [], topIdxs = [], baseApex, topApex;
+    if (hasBaseRing) {
+      for (i = 0; i < sides; i++) {
+        ang = (i / sides) * Math.PI * 2; cu = Math.cos(ang) * rBase; su = Math.sin(ang) * rBase;
+        lines.push('v ' + (base.x + cu).toFixed(1) + ' ' + base.y.toFixed(1) + ' ' + (base.z + su).toFixed(1));
+        vCountRef.n++; baseIdxs.push(vCountRef.n);
+      }
+    } else {
+      lines.push('v ' + base.x.toFixed(1) + ' ' + base.y.toFixed(1) + ' ' + base.z.toFixed(1));
+      vCountRef.n++; baseApex = vCountRef.n;
+    }
+    if (hasTopRing) {
+      for (i = 0; i < sides; i++) {
+        ang = (i / sides) * Math.PI * 2; cu = Math.cos(ang) * rTop; su = Math.sin(ang) * rTop;
+        lines.push('v ' + (top.x + cu).toFixed(1) + ' ' + top.y.toFixed(1) + ' ' + (top.z + su).toFixed(1));
+        vCountRef.n++; topIdxs.push(vCountRef.n);
+      }
+    } else {
+      lines.push('v ' + top.x.toFixed(1) + ' ' + top.y.toFixed(1) + ' ' + top.z.toFixed(1));
+      vCountRef.n++; topApex = vCountRef.n;
+    }
+    for (i = 0; i < sides; i++) {
+      var ni = (i + 1) % sides;
+      if (hasBaseRing && hasTopRing) lines.push('f ' + baseIdxs[i] + ' ' + baseIdxs[ni] + ' ' + topIdxs[ni] + ' ' + topIdxs[i]);
+      else if (hasBaseRing) lines.push('f ' + baseIdxs[i] + ' ' + baseIdxs[ni] + ' ' + topApex);
+      else if (hasTopRing) lines.push('f ' + baseApex + ' ' + topIdxs[i] + ' ' + topIdxs[ni]);
+    }
+    if (hasBaseRing) lines.push('f ' + baseIdxs.slice().reverse().join(' '));
+    if (hasTopRing) lines.push('f ' + topIdxs.join(' '));
+  }
+
+  // ---- planting/ferns proxy geometry: every plant here is several
+  // pushTaperedPost() calls composed together, in the *same* full-grid
+  // local coordinates (u.gx + p.u, u.gz + p.v, "1 + fraction" for height)
+  // the sketch's own drawShrub/drawTree/etc. use, so sizes and positions
+  // track the sketch exactly. rBase/rTop are expressed as fractions of
+  // 600mm, same convention PLANTING's own r/h values already use, so the
+  // *600 conversion happens once, centrally, in buildObjText below rather
+  // than scattered through each generator. Shrub/tree/mound proxies use
+  // several stacked, offset lobes rather than one blob so they read as an
+  // actual clump; grass/reed use several separate leaning blade posts;
+  // flowers stand distinctly taller than the groundcover-level shapes so
+  // they read as "projecting above" the bed, not buried in it. Ferns are
+  // the one deliberately different silhouette — a wide fan of long,
+  // leaning main ribs each carrying several short side-spurs (echoing a
+  // pinnate frond's paired leaflets), giving ferns a strong, spiky,
+  // clearly-not-round architectural form the rounded shrub/mound lobes and
+  // straight grass/reed blades don't share.
+  function shrubProxyPosts(cx, cz, r, h) {
+    var lobes = [
+      { dx: 0, dz: 0, y1: 1 + h * 0.85, rB: r * 0.95, rT: r * 0.32 },
+      { dx: r * 0.32, dz: -r * 0.22, y1: 1 + h * 0.7, rB: r * 0.62, rT: r * 0.2 },
+      { dx: -r * 0.26, dz: r * 0.28, y1: 1 + h * 0.55, rB: r * 0.5, rT: r * 0.16 }
+    ];
+    return lobes.map(function (l) {
+      return { base: { x: cx + l.dx, y: 1, z: cz + l.dz }, top: { x: cx + l.dx, y: l.y1, z: cz + l.dz }, rBase: l.rB, rTop: l.rT, sides: 6 };
+    });
+  }
+
+  function treeProxyPosts(cx, cz, h, r) {
+    var trunkTop = 1 + h * 0.6;
+    var posts = [{ base: { x: cx, y: 1, z: cz }, top: { x: cx, y: trunkTop, z: cz }, rBase: 0.016, rTop: 0.011, sides: 6 }];
+    [
+      { y0: trunkTop - h * 0.1, y1: 1 + h, rB: r * 0.85, rT: r * 0.35 },
+      { y0: 1 + h * 0.68, y1: 1 + h * 1.12, rB: r * 0.58, rT: r * 0.2 },
+      { y0: 1 + h * 0.94, y1: 1 + h * 1.3, rB: r * 0.36, rT: 0 }
+    ].forEach(function (l) {
+      posts.push({ base: { x: cx, y: l.y0, z: cz }, top: { x: cx, y: l.y1, z: cz }, rBase: l.rB, rTop: l.rT, sides: 6 });
+    });
+    return posts;
+  }
+
+  function grassProxyPosts(cx, cz, h, r, blades) {
+    blades = Math.min(blades || 4, 6);
+    var posts = [];
+    for (var i = 0; i < blades; i++) {
+      var a = (i / Math.max(1, blades - 1) - 0.5) * 1.3;
+      var lean = Math.sin(a) * r * 1.4, forward = Math.cos(a) * r * 1.0;
+      var bh = h * (0.75 + ((i * 37) % 10) / 22);
+      posts.push({ base: { x: cx, y: 1, z: cz }, top: { x: cx + lean, y: 1 + bh, z: cz + forward }, rBase: 0.009, rTop: 0, sides: 4 });
+    }
+    return posts;
+  }
+
+  function flowerProxyPosts(cx, cz, count) {
+    var posts = [];
+    var stemH = 0.15; // deliberately taller than groundcover-level shapes, so blooms visibly project above the bed
+    for (var i = 0; i < count; i++) {
+      var a = (i / count) * Math.PI * 2;
+      var reach = 0.045;
+      var sx = cx + Math.cos(a) * reach, sz = cz + Math.sin(a) * reach;
+      var sh = stemH * (0.85 + (i % 3) * 0.1);
+      posts.push({ base: { x: sx, y: 1, z: sz }, top: { x: sx, y: 1 + sh, z: sz }, rBase: 0.006, rTop: 0.006, sides: 4 }); // stem
+      posts.push({ base: { x: sx, y: 1 + sh, z: sz }, top: { x: sx, y: 1 + sh + 0.02, z: sz }, rBase: 0.018, rTop: 0.002, sides: 6 }); // bloom head
+    }
+    return posts;
+  }
+
+  function fernProxyPosts(cx, cz, h) {
+    var fronds = 6, pairs = 3;
+    var posts = [];
+    for (var i = 0; i < fronds; i++) {
+      var a = (i / (fronds - 1) - 0.5) * 2.6; // wide fan spread — the architectural silhouette
+      var fh = h * (0.85 + (i % 3) * 0.08);
+      var base = { x: cx, y: 1, z: cz };
+      var tip = { x: cx + Math.sin(a) * fh * 0.55, y: 1 + fh, z: cz + Math.cos(a) * fh * 0.4 };
+      posts.push({ base: base, top: tip, rBase: 0.012, rTop: 0, sides: 4 }); // main rib
+      for (var k = 1; k <= pairs; k++) {
+        var t = k / (pairs + 1);
+        var mid = { x: base.x + (tip.x - base.x) * t, y: base.y + (tip.y - base.y) * t, z: base.z + (tip.z - base.z) * t };
+        var pinLen = fh * 0.22 * (1 - Math.abs(t - 0.5));
+        [1, -1].forEach(function (side) {
+          var pinAngle = a + side * (Math.PI / 2 + 0.2);
+          var pinTip = { x: mid.x + Math.sin(pinAngle) * pinLen, y: mid.y + pinLen * 0.15, z: mid.z + Math.cos(pinAngle) * pinLen * 0.6 };
+          posts.push({ base: mid, top: pinTip, rBase: 0.005, rTop: 0, sides: 4 }); // pinnae spur
+        });
+      }
+    }
+    return posts;
+  }
+
+  function moundProxyPosts(cx, cz, r, h) {
+    return [
+      { base: { x: cx, y: 1, z: cz }, top: { x: cx, y: 1 + h, z: cz }, rBase: r, rTop: r * 0.4, sides: 6 },
+      { base: { x: cx + r * 0.15, y: 1, z: cz - r * 0.1 }, top: { x: cx + r * 0.15, y: 1 + h * 0.75, z: cz - r * 0.1 }, rBase: r * 0.6, rTop: r * 0.2, sides: 6 }
+    ];
+  }
+
+  function reedProxyPosts(cx, cz, h) {
+    var stalks = 3, posts = [];
+    for (var i = 0; i < stalks; i++) {
+      var a = (i / (stalks - 1) - 0.5) * 0.5;
+      var sh = h * (0.85 + (i % 2) * 0.15);
+      var tip = { x: cx + Math.sin(a) * sh * 0.2, y: 1 + sh, z: cz + Math.cos(a) * sh * 0.15 };
+      posts.push({ base: { x: cx, y: 1, z: cz }, top: tip, rBase: 0.008, rTop: 0.003, sides: 4 });
+      posts.push({ base: tip, top: { x: tip.x, y: tip.y + 0.008, z: tip.z }, rBase: 0.013, rTop: 0, sides: 5 }); // seed head
+    }
+    return posts;
+  }
+
+  function plantingProxyPosts(u) {
+    var posts = [];
+    PLANTING.forEach(function (p) {
+      var cx = u.gx + p.u, cz = u.gz + p.v;
+      if (p.type === 'shrub') posts = posts.concat(shrubProxyPosts(cx, cz, p.r, p.h));
+      else if (p.type === 'tree') posts = posts.concat(treeProxyPosts(cx, cz, p.h, p.r));
+      else if (p.type === 'grass') posts = posts.concat(grassProxyPosts(cx, cz, p.h, p.r, p.blades));
+      else if (p.type === 'flower') posts = posts.concat(flowerProxyPosts(cx, cz, p.count));
+      else if (p.type === 'fern') posts = posts.concat(fernProxyPosts(cx, cz, p.h));
+      else if (p.type === 'mound') posts = posts.concat(moundProxyPosts(cx, cz, p.r, p.h));
+      else if (p.type === 'reed') posts = posts.concat(reedProxyPosts(cx, cz, p.h));
+    });
+    return posts;
+  }
+
+  function fernBedProxyPosts(u) {
+    var posts = [];
+    FERN_ANCHORS.forEach(function (p) {
+      posts = posts.concat(fernProxyPosts(u.gx + p.u, u.gz + p.v, p.h));
+    });
+    return posts;
+  }
+
+  // Horsetail proxy: a thin stem post plus 3 whorls of 6 short branchlet
+  // posts each, mirroring drawHorsetailStem's layout exactly. Unlike every
+  // other planting proxy above, this one works in true millimetres
+  // throughout (heightMM is the fixed 300mm spec, not a footprint-relative
+  // fraction) and only converts to the shared local-fraction convention
+  // (dividing by depthScaleV/heightScaleV, the same cancellation zr()/yr()
+  // do in the 2D sketch) at the very last step — so the exported stem
+  // stays a true 300mm regardless of the active unit height, same
+  // treatment as the slatted screen's fixed 600/1200mm. The 2D sketch's
+  // 0.82 depth-foreshortening factor on branch reach is deliberately not
+  // carried over here — that compensates for this app's own isometric
+  // canvas view, not a real spatial property of the plant, and a real 3D
+  // viewer needs true (unforeshortened) proportions instead.
+  function horsetailStemPosts(cx, cz, baseYLocal, heightMM, depthScaleV, heightScaleV, seed) {
+    var heightLocal = (heightMM / 600) / heightScaleV;
+    var posts = [{
+      base: { x: cx, y: baseYLocal, z: cz },
+      top: { x: cx, y: baseYLocal + heightLocal, z: cz },
+      rBase: 0.006, rTop: 0.004, sides: 5
+    }];
+    var whorls = 3, branchlets = 6;
+    for (var w = 0; w < whorls; w++) {
+      var t = (w + 1) / (whorls + 1);
+      var nodeYLocal = baseYLocal + heightLocal * t;
+      var branchLenMM = heightMM * 0.24 * (1 - t * 0.55); // shorter toward the top -> tapered profile
+      for (var b = 0; b < branchlets; b++) {
+        var angle = (b / branchlets) * Math.PI * 2 + w * 0.4; // stagger each whorl's angles, matching the sketch
+        var tipX = cx + (Math.cos(angle) * branchLenMM) / 600;
+        var tipZ = cz + (Math.sin(angle) * branchLenMM / 600) / depthScaleV;
+        var tipY = nodeYLocal + (branchLenMM * 0.12 / 600) / heightScaleV;
+        posts.push({
+          base: { x: cx, y: nodeYLocal, z: cz },
+          top: { x: tipX, y: tipY, z: tipZ },
+          rBase: 0.0025, rTop: 0, sides: 4
+        });
+      }
+    }
+    return posts;
+  }
+
+  // grid-packed, matching HORSETAIL_GRID's layout exactly — two slightly
+  // offset stems per cell, for the dense clonal-colony look the sketch
+  // uses too
+  function horsetailBedProxyPosts(u, depthScaleV, heightScaleV) {
+    var posts = [];
+    HORSETAIL_GRID.forEach(function (p, i) {
+      var seed = i * 89 + 31;
+      posts = posts.concat(horsetailStemPosts(u.gx + p.u, u.gz + p.v, 1, HORSETAIL_HEIGHT_MM * p.hJitter, depthScaleV, heightScaleV, seed));
+      posts = posts.concat(horsetailStemPosts(u.gx + p.u + p.pairOffsetU, u.gz + p.v + p.pairOffsetV, 1, HORSETAIL_HEIGHT_MM * p.hJitter * 0.88, depthScaleV, heightScaleV, seed + 500));
+    });
+    return posts;
+  }
+
+  // reproduces drawSeat()'s board layout exactly, but purely as numbers
+  // (no canvas calls) — returns each board as a box in the *same* local
+  // 0..1-per-unit coordinate space drawSeat works in, still needing the
+  // worldX/worldY/worldZ conversion below to become real millimetres.
+  // `depthScaleV` mirrors the shared `depthScale` drawSeat reads via zr(),
+  // computed fresh here rather than trusting the render loop's copy of it.
+  function seatSlatBoxesLocal(depthScaleV) {
+    var insetX = 0.035;
+    var topY = 1.024, botY = 1.0;
+    var x0 = insetX, x1 = 1 - insetX;
+    var insetZ = 0.035 / depthScaleV;
+    var gap = 0.016 / depthScaleV;
+    var slatD = ((1 - 0.035 * 2 - 0.016 * 8) / 9) / depthScaleV;
+    var availableZ = 1 - insetZ * 2;
+    var count = Math.max(1, Math.floor((availableZ + gap + 1e-6) / (slatD + gap)));
+    var usedSpan = count * slatD + (count - 1) * gap;
+    var startZ = insetZ + (availableZ - usedSpan) / 2;
+    var boxes = [];
+    for (var i = 0; i < count; i++) {
+      var z0 = startZ + i * (slatD + gap);
+      boxes.push({ x0: x0, x1: x1, y0: botY, y1: topY, z0: z0, z1: z0 + slatD });
+    }
+    return boxes;
+  }
+
+  // reproduces drawScreen()'s slat layout exactly, as boxes — thickness
+  // extends outward from the wall face along `conf.out`'s sign, matching
+  // the board-edge return drawScreen adds for a hint of thickness
+  function screenSlatBoxesLocal(side, heightMM, heightScaleV) {
+    var conf = SIDE_CONF[side];
+    var heightUnits = heightMM / 600;
+    var count = Math.max(1, Math.round(9 * heightUnits)), gap = 0.02, insetA = 0.03, insetY = 0.025;
+    var a0 = insetA, a1 = 1 - insetA;
+    var usableH = (heightUnits / heightScaleV) - insetY * 2;
+    var slatH = (usableH - gap * (count - 1)) / count;
+    var thick = 0.022;
+    var zNear = conf.fixedVal, zFar = conf.fixedVal + thick * conf.out;
+    var boxes = [];
+    for (var i = 0; i < count; i++) {
+      var yB = 1 + insetY + i * (slatH + gap);
+      boxes.push({
+        x0: a0, x1: a1,
+        y0: yB, y1: yB + slatH,
+        z0: Math.min(zNear, zFar), z1: Math.max(zNear, zFar)
+      });
+    }
+    return boxes;
+  }
+
+  function buildObjText() {
+    var lines = [];
+    lines.push('# URBIOS build export — walls, floor, seat decking, screen slats and planting/ferns/horsetail');
+    lines.push('# Planting/ferns use the curated anchor plants only, not the dense random groundcover fill.');
+    lines.push('# Units: millimetres');
+    var vCountRef = { n: 0 };
+    var depthScaleV = state.unitDepth / 600; // depth stays one shared value for the whole build
+
+    function worldX(gx, lx) { return (gx + lx) * 600; }
+    function worldZ(gz, lz) { return (gz + lz) * state.unitDepth; }
+
+    state.units.forEach(function (u, i) {
+      var unitHmm = unitHeightMM(i); // this unit's own real height, not necessarily state.unitHeight
+      var heightScaleV = unitHmm / 600;
+      function worldY(ly) { return ly * unitHmm; }
+      function postToWorld(p) {
+        return {
+          base: { x: worldX(0, p.base.x), y: worldY(p.base.y), z: worldZ(0, p.base.z) },
+          top: { x: worldX(0, p.top.x), y: worldY(p.top.y), z: worldZ(0, p.top.z) },
+          rBase: p.rBase * 600, rTop: p.rTop * 600, sides: p.sides
+        };
+      }
+
+      lines.push('o Unit_' + pad3(i + 1) + '_Box');
+      pushBoxGeometry(
+        lines, vCountRef,
+        worldX(u.gx, 0), worldY(0), worldZ(u.gz, 0),
+        worldX(u.gx, 1), worldY(1), worldZ(u.gz, 1)
+      );
+
+      var topper = state.toppers[i];
+      if (topper && topper.type === 'seat') {
+        lines.push('o Unit_' + pad3(i + 1) + '_Seat');
+        seatSlatBoxesLocal(depthScaleV).forEach(function (b) {
+          pushBoxGeometry(
+            lines, vCountRef,
+            worldX(u.gx, b.x0), worldY(b.y0), worldZ(u.gz, b.z0),
+            worldX(u.gx, b.x1), worldY(b.y1), worldZ(u.gz, b.z1)
+          );
+        });
+      } else if (topper && (topper.type === 'planting' || topper.type === 'ferns' || topper.type === 'horsetail')) {
+        var toppTag = topper.type === 'ferns' ? 'Ferns' : topper.type === 'horsetail' ? 'Horsetail' : 'Planting';
+        lines.push('o Unit_' + pad3(i + 1) + '_' + toppTag);
+        var posts = topper.type === 'ferns' ? fernBedProxyPosts(u)
+          : topper.type === 'horsetail' ? horsetailBedProxyPosts(u, depthScaleV, heightScaleV)
+          : plantingProxyPosts(u);
+        posts.forEach(function (post) {
+          var w = postToWorld(post);
+          pushTaperedPost(lines, vCountRef, w.base, w.top, w.rBase, w.rTop, w.sides);
+        });
+      }
+
+      var screen = state.screens[i];
+      if (screen && screen.side) {
+        lines.push('o Unit_' + pad3(i + 1) + '_Screen');
+        screenSlatBoxesLocal(screen.side, screen.height || 600, heightScaleV).forEach(function (b) {
+          pushBoxGeometry(
+            lines, vCountRef,
+            worldX(u.gx, b.x0), worldY(b.y0), worldZ(u.gz, b.z0),
+            worldX(u.gx, b.x1), worldY(b.y1), worldZ(u.gz, b.z1)
+          );
+        });
+      }
+    });
+    return lines.join('\n') + '\n';
+  }
+
+  var EXPORT_OBJ_IDLE_TEXT = exportObjStatus.textContent;
+
+  function makeObjBlob() {
+    return new Blob([buildObjText()], { type: 'text/plain' });
+  }
+
+  // Nothing here gets computed on every model edit — there's no
+  // refreshObjLink()-on-every-state-change the way the CSV/JSON exports
+  // get one, specifically because this mesh is the heavier one (seat/
+  // screen slats, planting/ferns/horsetail geometry) and the whole point
+  // of this architecture is to keep that cost off the hot path.
+  //
+  // BUT it still has to be armed *before* the click that's supposed to
+  // follow it, never inside that click handler — this file's own CSV
+  // button already discovered that a fallback <a download> href set
+  // inside its own click handler doesn't reliably download in Edge, even
+  // done synchronously. An earlier version of this button worked around
+  // that by requiring a second click once armed, which turned out to be
+  // its own real bug: a first click that doesn't visibly do anything reads
+  // as "the button is broken," and produced exactly that report — no .obj
+  // ever reaching the downloads folder — when tested in Edge outside the
+  // Claude host. The actual fix is to arm the fallback on hover/focus
+  // instead of on click: pointerenter (or keyboard focus, for someone
+  // tabbing to the button) always fires before the click that follows it,
+  // for both mouse and touch, so by the time a real click happens the
+  // anchor is already armed from code that ran independently of that
+  // click — the one pattern confirmed to survive a sandboxed frame across
+  // browsers — and a single click reliably completes the download. This
+  // only recomputes the mesh when the user is actually about to use the
+  // button (hovering or tabbing to it), not on every edit, so the original
+  // performance goal still holds.
+  // objSaving is an in-flight guard only (prevents a double-click firing
+  // two overlapping save attempts) — it is NEVER allowed to permanently
+  // disable the host path the way an earlier "objHostStuck" flag did. That
+  // flag latched true after any single failure (a timeout, a declined
+  // prompt, anything) and from then on every click fell to the anchor
+  // fallback below — which cannot download at all inside the real Claude
+  // host (the platform's own contract: frame code never downloads
+  // directly). The result was exactly what got reported: an export that
+  // "sometimes" produced the .txt file and other times silently produced
+  // nothing at all, because one earlier hiccup had permanently switched
+  // the button over to a fallback that can't work in that environment.
+  // Every click now retries the real host path fresh, for as long as
+  // window.claude.downloads actually exists.
+  var objUrl = null;
+  var objSaving = false;
+
+  function armObjFallback() {
+    if (window.claude && window.claude.downloads) return; // host path doesn't use this anchor at all
+    var blob = makeObjBlob();
+    if (objUrl) URL.revokeObjectURL(objUrl);
+    objUrl = URL.createObjectURL(blob);
+    exportObjBtn.href = objUrl;
+    exportObjBtn.download = 'URBIOS Build ' + Date.now() + '.obj';
+  }
+  exportObjBtn.addEventListener('pointerenter', armObjFallback);
+  exportObjBtn.addEventListener('focus', armObjFallback);
+
+  exportObjBtn.addEventListener('click', function (e) {
+    if (window.claude && window.claude.downloads) {
+      e.preventDefault();
+      if (objSaving) return;
+      objSaving = true;
+      var blob = makeObjBlob();
+      var filename = 'URBIOS Build ' + Date.now() + '.txt';
+      exportObjStatus.textContent = 'Exporting…';
+      var settled = false;
+      var watchdog = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        objSaving = false;
+        exportObjStatus.textContent = 'Export is taking too long — click Export build again to retry.';
+      }, 6000);
+      window.claude.downloads.save({ filename: filename, data: blob }).then(function () {
+        if (settled) return;
+        settled = true;
+        objSaving = false;
+        exportObjStatus.textContent = 'Saved as a .txt file containing valid OBJ text — rename the extension to .obj before importing into your 3D app.';
+        setTimeout(function () { exportObjStatus.textContent = EXPORT_OBJ_IDLE_TEXT; }, 6000);
+      }).catch(function (err) {
+        if (settled) return;
+        settled = true;
+        objSaving = false;
+        var code = err && err.code;
+        if (code === 'declined') { exportObjStatus.textContent = 'Export cancelled — click Export build to try again.'; return; }
+        if (code === 'rate_limited') { exportObjStatus.textContent = 'Still waiting on the last save prompt — try again in a moment.'; return; }
+        if (code === 'too_large') { exportObjStatus.textContent = 'Build is too large to export — trim it and try again.'; return; }
+        exportObjStatus.textContent = 'Export failed (' + (code || 'unknown error') + ') — click Export build to retry.';
+      });
+      return;
+    }
+    // fallback path — only reachable when window.claude is absent. objUrl
+    // should already be armed (via pointerenter/focus above) by the time
+    // this fires; the re-arm here is only a safety net for the rare case
+    // of a click with no prior hover/focus at all (e.g. a programmatic
+    // click), which still needs one extra click since it can't be armed
+    // and safely followed in the same handler.
+    if (!objUrl) {
+      e.preventDefault();
+      armObjFallback();
+      exportObjStatus.textContent = 'Ready — click Export build once more to download as .obj.';
+      return;
+    }
+    exportObjStatus.textContent = 'Check your browser’s downloads — saved as .obj.';
+  });
+  makeAnchorKeyable(exportObjBtn);
+
+  // ---- record build: captures exactly the canvas's own pixels via
+  // captureStream(), so it only ever contains the sketch pad itself — the
+  // surrounding page text is hidden purely to keep the on-screen view clean
+  // while a capture (or an external screen recording of this page) is
+  // running. Record/Stop/Save are three separate steps: Stop ends the
+  // capture and holds the finished clip in memory; Save is what actually
+  // writes it out, whenever you're ready.
+  var recordStartBtn = document.getElementById('recordStartBtn');
+  var recordStopBtn = document.getElementById('recordStopBtn');
+  var recordSaveBtn = document.getElementById('recordSaveBtn');
+  var recordTimer = document.getElementById('recordTimer');
+  var recordStatus = document.getElementById('recordStatus');
+
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var recordStartTs = 0;
+  var recordTimerHandle = null;
+  var pendingBlob = null;
+  var pendingMimeType = '';
+
+  var captureSupported = !!(window.MediaRecorder && canvas.captureStream);
+  if (!captureSupported) {
+    recordStartBtn.disabled = true;
+    recordStatus.textContent = 'Video capture isn’t supported in this browser.';
+  }
+
+  function pickMimeType() {
+    var candidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+    }
+    return '';
+  }
+
+  function pad2Time(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function tickTimer() {
+    var elapsed = Math.floor((Date.now() - recordStartTs) / 1000);
+    recordTimer.textContent = pad2Time(Math.floor(elapsed / 60)) + ':' + pad2Time(elapsed % 60);
+  }
+
+  var pendingUrl = null;
+
+  function revokePendingUrl() {
+    if (pendingUrl) { URL.revokeObjectURL(pendingUrl); pendingUrl = null; }
+  }
+
+  // which of the three ways a clip could have been started — set right
+  // before startRecording() by each of the three trigger points below, and
+  // read by armSaveLink() to name the saved file after where it came from
+  var RECORDING_LABELS = { record: 'Build Recording', build: 'Build Animation', fly: 'Build Fly Around' };
+  var recordingSource = 'record';
+
+  // arms the Save link with a real blob URL and filename the moment a clip
+  // finishes, so the eventual download is a genuine user click on a real
+  // <a download> element — not a script calling .click() on an anchor it
+  // created itself, which some embedded/sandboxed viewers silently ignore
+  // even though nothing throws an error to say so.
+  function armSaveLink(blob, ext) {
+    revokePendingUrl();
+    pendingUrl = URL.createObjectURL(blob);
+    recordSaveBtn.href = pendingUrl;
+    recordSaveBtn.download = (RECORDING_LABELS[recordingSource] || 'Build Recording') + ' ' + Date.now() + '.' + ext;
+    recordSaveBtn.classList.remove('is-disabled');
+    recordSaveBtn.setAttribute('aria-disabled', 'false');
+    recordSaveBtn.setAttribute('tabindex', '0');
+  }
+
+  function disarmSaveLink() {
+    revokePendingUrl();
+    recordSaveBtn.removeAttribute('href');
+    recordSaveBtn.removeAttribute('download');
+    recordSaveBtn.classList.add('is-disabled');
+    recordSaveBtn.setAttribute('aria-disabled', 'true');
+    recordSaveBtn.setAttribute('tabindex', '-1');
+  }
+
+  function startRecording() {
+    // flip to recording resolution and force the resize through *before*
+    // captureStream() ever looks at the canvas — see the comment on
+    // captureActive/syncCanvasSize() for why capturing first and resizing
+    // a moment later (the previous order) was corrupting/truncating clips
+    captureActive = true;
+    state.recording = true;
+    syncCanvasSize();
+    var mimeType = pickMimeType();
+    var stream = canvas.captureStream(RECORD_FPS);
+    var opts = { videoBitsPerSecond: RECORD_BITRATE };
+    if (mimeType) opts.mimeType = mimeType;
+    try {
+      mediaRecorder = new MediaRecorder(stream, opts);
+    } catch (e) {
+      captureActive = false;
+      state.recording = false;
+      syncCanvasSize(); // back down to normal resolution since the attempt failed
+      recordStatus.textContent = 'Couldn’t start recording in this browser.';
+      return false;
+    }
+    recordedChunks = [];
+    pendingBlob = null;
+    hostSaveStuck = false; // give the host save path a fresh chance for each new clip
+    mediaRecorder.ondataavailable = function (e) {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+    mediaRecorder.onstop = function () {
+      // only now has the recorder actually finished flushing its last
+      // frame(s) — safe to let the canvas shrink back to on-screen size
+      captureActive = false;
+      syncCanvasSize();
+      pendingMimeType = mediaRecorder.mimeType || mimeType || 'video/webm';
+      if (!recordedChunks.length) { recordStatus.textContent = 'No frames captured.'; return; }
+      pendingBlob = new Blob(recordedChunks, { type: pendingMimeType.split(';')[0] || 'video/webm' });
+      recordedChunks = [];
+      var ext = pendingMimeType.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+      armSaveLink(pendingBlob, ext);
+      if (autoSaveOnStop) {
+        autoSaveOnStop = false;
+        // saveViaHost() doesn't need a fresh click — window.claude.downloads
+        // isn't a native browser download, it's a call to the host, which
+        // shows its own confirmation regardless of what triggered the call.
+        // Only the <a download> fallback needs an actual user gesture, and
+        // recordSaveBtn is already armed with a real href above for that.
+        if (!saveViaHost(pendingBlob, recordSaveBtn.download)) {
+          recordStatus.textContent = 'Stopped — click Save to download the .' + ext + '.';
+        }
+      } else {
+        recordStatus.textContent = 'Stopped — click Save to download the .' + ext + '.';
+      }
+    };
+    mediaRecorder.start(250);
+    recordStartTs = Date.now();
+    recordTimer.hidden = false;
+    recordTimer.textContent = '00:00';
+    recordStatus.textContent = '';
+    recordTimerHandle = setInterval(tickTimer, 500);
+    document.body.classList.add('recording');
+    return true;
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    clearInterval(recordTimerHandle);
+    document.body.classList.remove('recording');
+    state.recording = false;
+  }
+
+  recordStartBtn.addEventListener('click', function () {
+    if (!captureSupported) return;
+    recordingSource = 'record';
+    if (!startRecording()) return;
+    recordStartBtn.disabled = true;
+    recordStopBtn.disabled = false;
+    disarmSaveLink();
+  });
+
+  recordStopBtn.addEventListener('click', function () {
+    autoStopTarget = null; // manual stop overrides any pending auto-stop
+    stopRecording();
+    recordStartBtn.disabled = false;
+    recordStopBtn.disabled = true;
+  });
+
+  // ---- "Save as MP4" convenience buttons: start recording, start the
+  // animation, and let draw()'s auto-stop check end the recording the
+  // instant the animation finishes on its own — no need to time Stop
+  // yourself. Manual Record + Play/Start + Stop + Save still works exactly
+  // as before if you'd rather control it by hand.
+  buildSaveMp4Btn.addEventListener('click', function () {
+    if (!captureSupported) { recordStatus.textContent = 'Video capture isn’t supported in this browser.'; return; }
+    if (state.recording) { recordStatus.textContent = 'Already recording — stop the current capture first.'; return; }
+    recordingSource = 'build';
+    if (!startRecording()) return;
+    recordStartBtn.disabled = true;
+    recordStopBtn.disabled = false;
+    disarmSaveLink();
+    recordStatus.textContent = 'Recording — plays automatically and stops itself when the build finishes.';
+    autoStopTarget = 'build';
+    startBuildFrom(parseInt(buildStartIndexInput.value, 10)); // honors "Start animation at unit" so a clip can skip the already-built part
+  });
+
+  flySaveMp4Btn.addEventListener('click', function () {
+    if (!captureSupported) { recordStatus.textContent = 'Video capture isn’t supported in this browser.'; return; }
+    if (flyModeSelect.value === 'loop') { recordStatus.textContent = 'A continuous loop never ends — switch Rotations to “One rotation” or “Fixed number” to save it as a clip.'; return; }
+    if (state.recording) { recordStatus.textContent = 'Already recording — stop the current capture first.'; return; }
+    recordingSource = 'fly';
+    if (!startRecording()) return;
+    recordStartBtn.disabled = true;
+    recordStopBtn.disabled = false;
+    disarmSaveLink();
+    recordStatus.textContent = 'Recording — stops itself when the fly-around finishes.';
+    autoStopTarget = 'fly';
+    startFlyAround();
+  });
+
+  // Save prefers window.claude.downloads.save() — the artifact host runs
+  // this page inside a sandboxed frame that never hands a file straight to
+  // disk itself, so a plain <a download> click can be silently swallowed
+  // downstream even though the click itself is real and un-scripted (see
+  // armSaveLink below). window.claude.downloads.save() is the host's actual
+  // save path: it shows the viewer a confirmation and only writes the file
+  // if they accept. The <a download> stays wired as a fallback for when
+  // this page is opened outside the artifact host (window.claude absent).
+  //
+  // Some browsers (reported: Edge) have shown the host promise never
+  // settle — no resolve, no reject, the confirmation prompt seemingly never
+  // reaches the user. Left alone that hangs the button forever with
+  // "Saving…" and nothing ever lands in Downloads. hostSaveStuck plus the
+  // 6s watchdog below detects that and hands control to the plain <a
+  // download> on the next click instead, which is a real user click on a
+  // real anchor with a real href — the most browser-compatible download
+  // mechanism there is, independent of the host frame entirely.
+  var hostSaveStuck = false;
+
+  function saveViaHost(blob, filename) {
+    if (hostSaveStuck || !window.claude || !window.claude.downloads) return false;
+    recordStatus.textContent = 'Saving…';
+    var settled = false;
+    var watchdog = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      hostSaveStuck = true;
+      recordStatus.textContent = 'Save is taking too long — click Save again to download directly instead.';
+    }, 6000);
+    window.claude.downloads.save({ filename: filename, data: blob }).then(function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      recordStatus.textContent = 'Saved to your downloads.';
+      pendingBlob = null;
+      disarmSaveLink();
+    }).catch(function (err) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      var code = err && err.code;
+      if (code === 'declined') { recordStatus.textContent = 'Save cancelled — clip is still available, try Save again.'; return; }
+      if (code === 'too_large') { recordStatus.textContent = 'Clip is over the 16 MB save limit — record a shorter clip and try again.'; return; }
+      if (code === 'rate_limited') { recordStatus.textContent = 'Still waiting on the last save prompt — try Save again in a moment.'; return; }
+      // anything else (unavailable, not_granted, capability_disabled, bad_request,
+      // transform_error, or an unrecognized code) is unlikely to succeed on
+      // retry via the host, so drop straight to the direct-download fallback
+      hostSaveStuck = true;
+      recordStatus.textContent = 'Save failed (' + (code || 'unknown error') + ') — click Save again to download directly instead.';
+    });
+    return true;
+  }
+
+  recordSaveBtn.addEventListener('click', function (e) {
+    if (recordSaveBtn.classList.contains('is-disabled') || !pendingBlob) {
+      e.preventDefault();
+      recordStatus.textContent = 'Nothing to save yet — record and stop a clip first.';
+      return;
+    }
+    if (saveViaHost(pendingBlob, recordSaveBtn.download)) {
+      e.preventDefault();
+      return;
+    }
+    // fallback path: let the real <a download> click proceed natively
+    recordStatus.textContent = 'Downloading…';
+    setTimeout(function () {
+      recordStatus.textContent = 'Check your browser’s downloads — saved as .' + (pendingMimeType.indexOf('mp4') !== -1 ? 'mp4' : 'webm') + '.';
+      pendingBlob = null;
+      disarmSaveLink();
+    }, 300);
+  });
+  makeAnchorKeyable(recordSaveBtn);
+
+  // ---- Save image (JPEG): a single button doing double duty, same idea
+  // as the CSV/video Save buttons — no separate "Download image" control.
+  // imageExportBoost briefly renders one frame at a much higher resolution
+  // (see draw()) so the saved JPEG is sharp even when the on-screen canvas
+  // is small.
+  //
+  // saveImageBtn is a real <a> (armed with a real href only once a render
+  // exists to save). First click: render, attempt window.claude.downloads
+  // (with a watchdog); on success, done. On failure/timeout, arm this same
+  // anchor's href/download with the rendered blob and leave imageArmed set
+  // — a second genuine click then lets the native download proceed instead
+  // of re-rendering, exactly the pattern already proven for CSV/video.
+  var imageUrl = null;
+  var imageArmed = false;
+
+  function revokeImageUrl() {
+    if (imageUrl) { URL.revokeObjectURL(imageUrl); imageUrl = null; }
+  }
+
+  function armImageDownload(blob, filename) {
+    revokeImageUrl();
+    imageUrl = URL.createObjectURL(blob);
+    saveImageBtn.href = imageUrl;
+    saveImageBtn.download = filename;
+    imageArmed = true;
+  }
+
+  function disarmImageDownload() {
+    revokeImageUrl();
+    saveImageBtn.removeAttribute('href');
+    saveImageBtn.removeAttribute('download');
+    imageArmed = false;
+  }
+  makeAnchorKeyable(saveImageBtn);
+
+  saveImageBtn.addEventListener('click', function (e) {
+    if (imageArmed) {
+      // second click on an already-armed anchor: let the native download
+      // proceed, then reset so the next click renders fresh again
+      saveImageStatus.textContent = 'Downloading…';
+      setTimeout(function () {
+        saveImageStatus.textContent = 'Check your browser’s downloads — saved as .jpg.';
+        disarmImageDownload();
+      }, 300);
+      return;
+    }
+    e.preventDefault();
+    saveImageStatus.textContent = 'Rendering image…';
+    var filename = 'hollow-cube-build-' + Date.now() + '.jpg';
+    imageExportBoost = true;
+    // two rAF ticks: one for draw() to pick up the boosted resolution and
+    // actually paint at it, one more so that frame is fully committed to
+    // the canvas buffer before toBlob reads it
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        canvas.toBlob(function (blob) {
+          imageExportBoost = false;
+          if (!blob) { saveImageStatus.textContent = 'Couldn’t render the image in this browser.'; return; }
+          if (!window.claude || !window.claude.downloads) {
+            armImageDownload(blob, filename);
+            saveImageStatus.textContent = 'Click Save image again to download.';
+            return;
+          }
+          saveImageStatus.textContent = 'Saving…';
+          var settled = false;
+          var watchdog = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            armImageDownload(blob, filename);
+            saveImageStatus.textContent = 'Save is taking too long — click Save image again to download directly instead.';
+          }, 6000);
+          window.claude.downloads.save({ filename: filename, data: blob }).then(function () {
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
+            saveImageStatus.textContent = 'Saved to your downloads.';
+          }).catch(function (err) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
+            var code = err && err.code;
+            if (code === 'declined') { saveImageStatus.textContent = 'Save cancelled.'; return; }
+            armImageDownload(blob, filename);
+            if (code === 'too_large') { saveImageStatus.textContent = 'Image is over the 16 MB save limit — click Save image again to download directly instead.'; return; }
+            if (code === 'rate_limited') { saveImageStatus.textContent = 'Still waiting on the last save prompt — click Save image again to download directly instead.'; return; }
+            saveImageStatus.textContent = 'Save failed (' + (code || 'unknown error') + ') — click Save image again to download directly instead.';
+          });
+        }, 'image/jpeg', 0.92);
+      });
+    });
+  });
+
+  refresh();
+})();
+</script>
