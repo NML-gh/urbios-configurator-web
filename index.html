@@ -53,6 +53,12 @@
   * { box-sizing: border-box; }
 
   body {
+    /* this file has no doctype, so browsers run it in quirks mode and make
+       <body> exactly one window tall — and the default "stretch" would then
+       squash the sheet to that height too, which stops the pinned picture
+       (position: sticky) from staying pinned once you scroll past it.
+       Letting the sheet take its own full height fixes that. */
+    align-items: flex-start;
     margin: 0;
     background: var(--paper);
     color: var(--ink);
@@ -67,7 +73,7 @@
     max-width: 880px;
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 18px;
   }
 
   .masthead {
@@ -103,16 +109,22 @@
     text-wrap: balance;
   }
 
+  /* the picture of the build stays pinned to the top of the window while the
+     controls scroll up and down underneath it (they slide behind it) */
   .pad {
     border: 1px solid var(--panel-border);
     background: var(--paper);
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 20;
     border-radius: 2px;
+    box-shadow: 0 10px 12px -8px rgba(28, 28, 26, 0.28);
   }
 
   .canvas-wrap {
     width: 100%;
-    aspect-ratio: 16 / 9;
+    /* shorter than a full 16:9 so there is room left below for the controls */
+    height: clamp(200px, 42vh, 460px);
     display: block;
     position: relative;
   }
@@ -149,6 +161,34 @@
     text-overflow: ellipsis;
   }
   .unit-hover-tip[hidden] { display: none; }
+  /* a message that pops up over the (pinned) picture, e.g. when a unit size won't fit */
+  .notice {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 5;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--paper);
+    border: 1px solid var(--accent);
+    border-left-width: 5px;
+    border-radius: 3px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+    padding: 9px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .notice[hidden] { display: none; }
+  .notice span { flex: 1; }
+  .notice button {
+    appearance: none; border: none; background: transparent; cursor: pointer;
+    font-size: 18px; line-height: 1; color: var(--ink-soft); padding: 0 2px;
+  }
+  .notice button:hover { color: var(--accent); }
 
   .console {
     display: flex;
@@ -162,7 +202,8 @@
   .cluster {
     display: flex;
     align-items: center;
-    gap: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .stepper {
@@ -213,11 +254,11 @@
     background: var(--paper);
     color: var(--ink-soft);
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    letter-spacing: 0.1em;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 0 14px;
-    height: 34px;
+    padding: 0 10px;
+    height: 30px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -245,15 +286,15 @@
   .toggle-select {
     appearance: none;
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    letter-spacing: 0.1em;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     border: 1px solid var(--select-line);
     border-radius: 3px;
     background: var(--paper);
     color: var(--ink-soft);
-    padding: 0 26px 0 14px;
-    height: 34px;
+    padding: 0 26px 0 10px;
+    height: 30px;
     cursor: pointer;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
     background-position: right 14px center, right 9px center;
@@ -331,27 +372,71 @@
      one line rather than wrapping; overflow-x is the safety net on very
      narrow viewports rather than silently breaking the page layout */
   .row-nowrap {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
     padding-bottom: 2px;
   }
+
+  /* stacked forms: every control on its own line, label on the left, the
+     whole block never wider than the picture above it */
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .stack-row {
+    display: grid;
+    grid-template-columns: 110px auto;
+    justify-content: start;
+    gap: 8px;
+    align-items: center;
+  }
+  .stack-row select { width: auto; max-width: 100%; min-width: 0; }
+  .stack-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toggle.wide { width: auto; align-self: flex-start; max-width: 100%; }
+
+  /* zoom buttons sit in the picture's top-right corner, so they stay in reach
+     while the picture is pinned */
+  .zoom-ctl {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 4px;
+    z-index: 3;
+  }
+  .zoom-ctl button {
+    appearance: none;
+    border: 1px solid var(--panel-border);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    cursor: pointer;
+    box-shadow: var(--button-shadow);
+  }
+  .zoom-ctl button:hover { color: var(--accent); border-color: var(--accent); }
   .planting-label {
     font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.1em;
+    font-size: 10px;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-soft);
   }
-  .planting-row select {
+  .planting-row select, .stack-row select {
     appearance: none;
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: 11.5px;
     letter-spacing: 0.02em;
     border: 1px solid var(--select-line);
     border-radius: 3px;
     background: var(--paper);
     color: var(--ink);
-    height: 32px;
+    height: 28px;
     padding: 0 28px 0 10px;
     cursor: pointer;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
@@ -359,7 +444,7 @@
     background-size: 5px 5px, 5px 5px;
     background-repeat: no-repeat;
   }
-  .planting-row select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .planting-row select:focus-visible, .stack-row select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   .planting-row input[type="range"] {
     width: 140px;
@@ -424,7 +509,7 @@
   }
   .record-status {
     font-family: var(--font-sans);
-    font-size: 12.5px;
+    font-size: 11.5px;
     color: var(--ink-faint);
   }
   body.recording #recordStartBtn .dot {
@@ -462,6 +547,12 @@
     <div class="canvas-wrap">
       <canvas id="stage" aria-label="Hand-sketched isometric wireframe of hollow-top cube units, adjustable in count from one to a hundred"></canvas>
       <div id="unitHoverTip" class="unit-hover-tip" hidden></div>
+      <div id="noticeBox" class="notice" role="alert" hidden><span id="noticeText"></span><button id="noticeClose" type="button" aria-label="Close this message">&times;</button></div>
+      <div class="zoom-ctl" role="group" aria-label="Zoom the build">
+        <button id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <button id="zoomFitBtn" type="button" aria-label="Fit the whole build in view" title="Fit to view">Fit</button>
+        <button id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+      </div>
     </div>
   </div>
 
@@ -474,17 +565,13 @@
 
   <div class="subsection">
     <h3 class="h-sub">Base Units</h3>
-    <span class="h-group">Unit Size</span>
+    <span class="h-group">Size of the next unit</span>
     <div class="planting-row">
-      <label class="planting-label" for="unitHeight">Height (next unit)</label>
-      <select id="unitHeight">
-        <option value="300">300mm</option>
-        <option value="450">450mm</option>
-        <option value="600" selected>600mm</option>
-        <option value="750">750mm</option>
-        <option value="900">900mm</option>
+      <label class="planting-label" for="unitWidth">Width</label>
+      <select id="unitWidth" disabled title="Base units are always 600mm wide">
+        <option value="600" selected>600mm (fixed)</option>
       </select>
-      <label class="planting-label" for="unitDepth">Depth (whole build)</label>
+      <label class="planting-label" for="unitDepth">Depth</label>
       <select id="unitDepth">
         <option value="300">300mm</option>
         <option value="450">450mm</option>
@@ -492,10 +579,20 @@
         <option value="750">750mm</option>
         <option value="900">900mm</option>
       </select>
+      <label class="planting-label" for="unitHeight">Height</label>
+      <select id="unitHeight">
+        <option value="300">300mm</option>
+        <option value="450">450mm</option>
+        <option value="600" selected>600mm</option>
+        <option value="750">750mm</option>
+        <option value="900">900mm</option>
+      </select>
+    </div>
+    <div class="planting-row">
+      <button id="depthAllBtn" class="toggle" type="button" title="Change every unit that has the same depth as Unit 001 to the depth shown above">Apply depth to whole build</button>
       <span id="unitSizeLabel" class="record-status">600w &times; 600d &times; 600h</span>
     </div>
   </div>
-
   <div class="subsection">
     <h3 class="h-sub">Unit Linear Build Tools</h3>
     <div class="console">
@@ -505,44 +602,42 @@
           <div class="count-display"><span id="countVal">001</span><span class="of">&nbsp;/&nbsp;100</span></div>
           <button id="inc" type="button" aria-label="Add a unit">+</button>
         </div>
-        <select id="directionSelect" class="toggle-select" aria-label="Heading for the next cube the stepper adds">
-          <option value="straight" selected>Straight On</option>
-          <option value="right">Turn 90° Right</option>
-          <option value="left">Turn 90° Left</option>
-        </select>
-        <button id="rotateToggle" class="toggle" type="button" data-on="false" aria-pressed="false">
+        <select id="directionSelect" class="toggle-select" aria-label="Where the next unit goes: straight on, or on a chosen face of the newest unit">
+          <option value="straight" selected>Straight on</option>
+          <option value="front">On face: Front</option>
+          <option value="back">On face: Back</option>
+          <option value="left">On face: Left</option>
+          <option value="right">On face: Right</option>
+        </select>        <button id="rotateToggle" class="toggle" type="button" data-on="false" aria-pressed="false">
           <span class="dot"></span><span id="rotateLabel">Auto-rotate</span>
         </button>
         <button id="newBuildBtn" class="toggle" type="button">New build</button>
       </div>
     </div>
-
+    <span id="addStatus" class="record-status">The highlighted face on the picture is where the next unit goes. Set its width, depth and height above.</span>
     <h4 class="h-sub">Add Unit to Existing Build</h4>
-    <div class="planting-row row-nowrap">
-      <label class="planting-label" for="attachUnit">Unit</label>
-      <select id="attachUnit"></select>
-      <label class="planting-label" for="attachFace">on face</label>
-      <select id="attachFace">
-        <option value="front">Front</option>
-        <option value="back">Back</option>
-        <option value="left">Left</option>
-        <option value="right">Right</option>
-      </select>
-      <label class="planting-label" for="attachHeight">height</label>
-      <select id="attachHeight">
-        <option value="" selected>Match build default</option>
-        <option value="300">300mm</option>
-        <option value="450">450mm</option>
-        <option value="600">600mm</option>
-        <option value="750">750mm</option>
-        <option value="900">900mm</option>
-      </select>
-      <button id="attachAddBtn" class="toggle" type="button">Add unit</button>
-      <button id="attachDeleteBtn" class="toggle" type="button">Delete unit</button>
-      <span id="attachStatus" class="record-status"></span>
+    <span class="record-status">Click a unit in the picture to pick it and the face you clicked (it lights up and is named), or choose them here. The new unit uses the size set under Base Units.</span>
+    <div class="stack">
+      <div class="stack-row">
+        <label class="planting-label" for="attachUnit">Unit</label>
+        <select id="attachUnit"></select>
+      </div>
+      <div class="stack-row">
+        <label class="planting-label" for="attachFace">On face</label>
+        <select id="attachFace">
+          <option value="front">Front</option>
+          <option value="back">Back</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </div>
+      <div class="stack-btns">
+        <button id="attachAddBtn" class="toggle" type="button">Add unit</button>
+        <button id="attachDeleteBtn" class="toggle" type="button">Delete unit</button>
+      </div>      <span id="attachStatus" class="record-status"></span>
     </div>
 
-    <h4 class="h-sub">Change Unit Height</h4>
+<h4 class="h-sub">Change Unit Height</h4>
     <div class="planting-row row-nowrap">
       <label class="planting-label" for="unitHeightPlaceSelect">Set height to</label>
       <select id="unitHeightPlaceSelect">
@@ -598,6 +693,8 @@
         <select id="screeningFace">
           <option value="front" selected>Front</option>
           <option value="back">Back</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
         </select>
         <span id="screeningPlaceStatus" class="record-status">Choose a face, then click a unit in the view to apply.</span>
       </div>
@@ -610,6 +707,7 @@
       <label class="planting-label" for="rollSlider">Roll</label>
       <input type="range" id="rollSlider" min="-180" max="180" value="0" step="1" aria-label="Roll the view around the Z axis">
       <button id="resetView" class="toggle" type="button">Reset view</button>
+      <span class="record-status">Zoom: scroll over the picture or use the + / &minus; / Fit buttons in its corner. Shift+drag moves the picture.</span>
     </div>
   </div>
 
@@ -782,7 +880,13 @@
 
   var state = {
     // each unit is a grid cell {gx, gz}; units[0] is always the reference module
-    units: [{ gx: 0, gz: 0 }],
+    // each unit is a free box in mm: x0/x1 (left-right) and z0/z1 (front-back) are its own
+    // position, w/d its own width and depth, rot 0/1 which way its width runs, p the id (gx) of
+    // the unit it was attached to and f the face of that unit it sits on, hd its heading axis
+    units: [{ gx: 0, gz: 0, x0: 0, x1: 600, z0: 0, z1: 600, w: 600, d: 600, rot: 0, p: -1, hd: 'x' }],
+    nextId: 1,
+    nextW: 600,
+    nextD: 600,
     // heading in effect after each unit was placed, parallel to `units`;
     // dirHistory[0] is the starting heading before anything has been added
     dirHistory: [{ dx: 1, dz: 0 }],
@@ -913,7 +1017,9 @@
   // z-delta that, after project()'s depthScale multiply, renders at that
   // same true size regardless of which base unit is active. Plain z
   // *positions* (bed placement fractions) don't need this — only sizes.
-  function zr(v) { return v / depthScale; }
+  function zr(v) { return v / curSz; }
+  // x-direction twin of zr(): lattice columns can be wider than 600mm (corner units, turned legs)
+  function xr(v) { return v / curSx; }
 
   // same idea as zr(), but for a y-direction (vertical) true physical size —
   // divides out heightScale so a screen's own real height (600mm, 1200mm...)
@@ -1006,7 +1112,7 @@
     for (var i = 0; i <= N; i++) {
       var ang = (i / N) * Math.PI * 2;
       var rad = r * (0.68 + rand(seed + i * 1.7) * 0.42);
-      pts.push(project(cx + Math.cos(ang) * rad, y, cz + zr(Math.sin(ang) * rad * 0.82), theta, scale, ox, oy));
+      pts.push(project(cx + xr(Math.cos(ang) * rad), y, cz + zr(Math.sin(ang) * rad * 0.82), theta, scale, ox, oy));
     }
     ctx.beginPath();
     ctx.moveTo(pts[0][0], pts[0][1]);
@@ -1021,21 +1127,21 @@
     for (var t = 0; t < 4; t++) {
       var idx = Math.floor(rand(seed + t * 11) * N);
       var edgeAng = (idx / N) * Math.PI * 2;
-      var innerP = project(cx + Math.cos(edgeAng) * r * 0.55, y, cz + zr(Math.sin(edgeAng) * r * 0.55 * 0.82), theta, scale, ox, oy);
+      var innerP = project(cx + xr(Math.cos(edgeAng) * r * 0.55), y, cz + zr(Math.sin(edgeAng) * r * 0.55 * 0.82), theta, scale, ox, oy);
       sketchLine(pts[idx][0], pts[idx][1], innerP[0], innerP[1], seed + t * 13 + 300, edge, 0.7, 0.45);
     }
   }
 
   function drawShrub(cx, cz, r, h, seed, theta, scale, ox, oy) {
     drawLeafClump(cx, cz, 1 + h * 0.45, r * 1.05, seed, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
-    drawLeafClump(cx + r * 0.18, cz + zr(-r * 0.12), 1 + h * 0.8, r * 0.82, seed + 21, theta, scale, ox, oy, colors.leafMid, colors.leafShadow);
-    drawLeafClump(cx - r * 0.14, cz + zr(r * 0.16), 1 + h, r * 0.55, seed + 47, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
+    drawLeafClump(cx + xr(r * 0.18), cz + zr(-r * 0.12), 1 + h * 0.8, r * 0.82, seed + 21, theta, scale, ox, oy, colors.leafMid, colors.leafShadow);
+    drawLeafClump(cx - xr(r * 0.14), cz + zr(r * 0.16), 1 + h, r * 0.55, seed + 47, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
   }
 
   function drawTree(cx, cz, baseY, h, r, seed, theta, scale, ox, oy) {
     var trunkTop = baseY + h * 0.62;
-    var baseL = project(cx - 0.028, baseY, cz + zr(0.01), theta, scale, ox, oy);
-    var baseR = project(cx + 0.028, baseY, cz + zr(-0.01), theta, scale, ox, oy);
+    var baseL = project(cx - xr(0.028), baseY, cz + zr(0.01), theta, scale, ox, oy);
+    var baseR = project(cx + xr(0.028), baseY, cz + zr(-0.01), theta, scale, ox, oy);
     var top = project(cx, trunkTop, cz, theta, scale, ox, oy);
     ctx.beginPath();
     ctx.moveTo(baseL[0], baseL[1]);
@@ -1047,14 +1153,14 @@
     sketchLine(baseL[0], baseL[1], top[0], top[1], seed, colors.soilDark, 1, 0.8);
     sketchLine(baseR[0], baseR[1], top[0], top[1], seed + 1, colors.soilDark, 1, 0.8);
     drawLeafClump(cx, cz, trunkTop, r * 0.95, seed + 30, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
-    drawLeafClump(cx + r * 0.2, cz + zr(-r * 0.15), baseY + h, r * 0.72, seed + 55, theta, scale, ox, oy, colors.leafMid, colors.leafShadow);
-    drawLeafClump(cx - r * 0.12, cz + zr(r * 0.1), baseY + h * 1.08, r * 0.48, seed + 80, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
+    drawLeafClump(cx + xr(r * 0.2), cz + zr(-r * 0.15), baseY + h, r * 0.72, seed + 55, theta, scale, ox, oy, colors.leafMid, colors.leafShadow);
+    drawLeafClump(cx - xr(r * 0.12), cz + zr(r * 0.1), baseY + h * 1.08, r * 0.48, seed + 80, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
   }
 
   // tapered, filled blade rather than a bare stroke
   function drawBlade(cx, cz, baseY, height, angle, seed, theta, scale, ox, oy, color) {
     var width = 0.014;
-    var lean = Math.sin(angle) * 0.06, forward = zr(Math.cos(angle) * 0.03);
+    var lean = xr(Math.sin(angle) * 0.06), forward = zr(Math.cos(angle) * 0.03);
     var baseL = project(cx - width, baseY, cz, theta, scale, ox, oy);
     var baseR = project(cx + width, baseY, cz, theta, scale, ox, oy);
     var tip = project(cx + lean, baseY + height, cz + forward, theta, scale, ox, oy);
@@ -1083,7 +1189,7 @@
   // than a shrub, for low-height variety
   function drawMound(cx, cz, r, h, seed, theta, scale, ox, oy) {
     drawLeafClump(cx, cz, 1 + h * 0.55, r * 1.1, seed, theta, scale, ox, oy, colors.leafShadow, colors.leafShadow);
-    drawLeafClump(cx + r * 0.12, cz + zr(-r * 0.1), 1 + h, r * 0.75, seed + 17, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
+    drawLeafClump(cx + xr(r * 0.12), cz + zr(-r * 0.1), 1 + h, r * 0.75, seed + 17, theta, scale, ox, oy, colors.leafLight, colors.leafMid);
   }
 
   // a single pinnate fern frond: a curved central rachis (stem) with paired
@@ -1148,7 +1254,7 @@
       var a = (i / (stalks - 1) - 0.5) * 0.5;
       var h = height * (0.85 + rand(seed + i * 7) * 0.3);
       drawBlade(cx, cz, baseY, h, a, seed + i * 9, theta, scale, ox, oy, colors.leafMid);
-      var lean = Math.sin(a) * 0.06, forward = zr(Math.cos(a) * 0.03);
+      var lean = xr(Math.sin(a) * 0.06), forward = zr(Math.cos(a) * 0.03);
       var tip = project(cx + lean, baseY + h, cz + forward, theta, scale, ox, oy);
       ctx.beginPath();
       ctx.fillStyle = colors.leafShadow;
@@ -1161,7 +1267,7 @@
     for (var i = 0; i < count; i++) {
       var a = (i / count) * Math.PI * 2 + rand(seed + i) * 0.6;
       var reach = 0.05 + rand(seed + i * 2) * 0.03;
-      var sx = cx + Math.cos(a) * reach, sz = cz + zr(Math.sin(a) * reach * 0.82);
+      var sx = cx + xr(Math.cos(a) * reach), sz = cz + zr(Math.sin(a) * reach * 0.82);
       var stemH = 0.1 + rand(seed + i * 4) * 0.05;
       var base = project(sx, baseY, sz, theta, scale, ox, oy);
       var top = project(sx, baseY + stemH, sz, theta, scale, ox, oy);
@@ -1317,7 +1423,7 @@
   // reads correctly here since real horsetail branchlets are themselves
   // straight and unbranched, unlike a fern's tapering curved frond
   function drawHorsetailBranchlet(cx, cz, nodeY, len, angle, seed, theta, scale, ox, oy) {
-    var reachX = Math.cos(angle) * len, reachZ = zr(Math.sin(angle) * len * 0.82);
+    var reachX = xr(Math.cos(angle) * len), reachZ = zr(Math.sin(angle) * len * 0.82);
     var tipUp = len * 0.12;
     var base = project(cx, nodeY, cz, theta, scale, ox, oy);
     var tip = project(cx + reachX, nodeY + tipUp, cz + reachZ, theta, scale, ox, oy);
@@ -1399,7 +1505,7 @@
   // grain reads the same direction as the walls the seat sits between.
   function drawSeat(u, theta, view) {
     var scale = view.scale, ox = view.ox, oy = view.oy;
-    var insetX = 0.035;
+    var insetX = xr(0.035);
     var topY = 1.024, botY = 1.0;
     var x0 = insetX, x1 = 1 - insetX;
 
@@ -1471,7 +1577,11 @@
   // offset in FACES.
   var SIDE_CONF = {
     front: { axis: 'x', fixedVal: 1, out: 1 },
-    back:  { axis: 'x', fixedVal: 0, out: -1 }
+    back:  { axis: 'x', fixedVal: 0, out: -1 },
+    // left/right run along z — used for corner units (and turned legs),
+    // whose exposed sides can face any of the four directions
+    left:  { axis: 'z', fixedVal: 0, out: -1 },
+    right: { axis: 'z', fixedVal: 1, out: 1 }
   };
 
   // projects a point given in a wall's own (a = along the wall, y = height)
@@ -1556,6 +1666,119 @@
   var depthScale = 1;
   var heightScale = 1;
 
+  // ---- variable-size lattice: every unit still occupies one integer cell
+  // {gx, gz}, but a column's width and a row's depth are no longer fixed at
+  // 600 x global-depth. A standard unit running along x is 1 wide x D deep
+  // (D = depth/600); one running along z (after a corner) is D wide x 1
+  // deep; a corner unit is D x D. Column widths / row depths are taken from
+  // whichever units occupy them, and mapAxis() turns an absolute lattice
+  // coordinate into model space piecewise-linearly — so a unit's local 0..1
+  // fractions (plants, slats, screens) stretch to its own true cell with no
+  // other drawing code needing to know. With no corners and no turned legs
+  // every column is 1 and every row is D, i.e. exactly the old uniform grid.
+  //
+  // A "square" unit (u.sq) is always 600 x 600 whatever the build depth —
+  // it is what a turn without a D x D corner uses: a 600 x 600 unit at the
+  // end of a run, and every unit after it on the new leg (600 across, so the
+  // leg "continues at 600 deep"). When a square unit sits in a row/column
+  // whose other units are a different size, the row/column takes the larger
+  // size and the smaller units sit flush to one side (u.az / u.ax = 's' for
+  // the low end, 'e' for the high end), leaving a small step on the other.
+  var layout = { minX: 0, minZ: 0, wX: [], dZ: [], cumX: [0], cumZ: [0], ext: [] };
+  var curSx = 1, curSz = 1; // the true size (x width, z depth) of the unit currently being drawn
+  var curExt = null;        // that unit's own [x0, x1, z0, z1] in model space (null = use the plain lattice map)
+  var curUnitRef = null;
+
+  function unitDimsCells(u) {
+    var D = (u.d || state.unitDepth) / 600; // u.d = this unit's own depth (mm) when it differs from the first run
+    if (u.sq) return [1, 1];
+    if (u.corner) return [D, D];
+    if (u.ori === 'z') return [D, 1];
+    return [1, D];
+  }
+
+  function legacyLayoutFor(units) {
+    var D = state.unitDepth / 600;
+    var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    var wMap = {}, dMap = {}, axMap = {}, azMap = {};
+    units.forEach(function (u) {
+      var d = unitDimsCells(u);
+      if (u.gx < minX) minX = u.gx;
+      if (u.gx > maxX) maxX = u.gx;
+      if (u.gz < minZ) minZ = u.gz;
+      if (u.gz > maxZ) maxZ = u.gz;
+      wMap[u.gx] = Math.max(wMap[u.gx] || 0, d[0]);
+      dMap[u.gz] = Math.max(dMap[u.gz] || 0, d[1]);
+      if (u.ax) axMap[u.gx] = u.ax;
+      if (u.az) azMap[u.gz] = u.az;
+    });
+    var L = { minX: minX, minZ: minZ, wX: [], dZ: [], cumX: [0], cumZ: [0], ext: [] };
+    for (var gx = minX; gx <= maxX; gx++) {
+      var w = wMap[gx] || 1;
+      L.wX.push(w);
+      L.cumX.push(L.cumX[L.cumX.length - 1] + w);
+    }
+    for (var gz = minZ; gz <= maxZ; gz++) {
+      var dd = dMap[gz] || D;
+      L.dZ.push(dd);
+      L.cumZ.push(L.cumZ[L.cumZ.length - 1] + dd);
+    }
+    // each unit's own box inside its column/row
+    units.forEach(function (u) {
+      var d = unitDimsCells(u);
+      var ci = u.gx - minX, ri = u.gz - minZ;
+      var x0 = L.cumX[ci] + (axMap[u.gx] === 'e' ? L.wX[ci] - d[0] : 0);
+      var z0 = L.cumZ[ri] + (azMap[u.gz] === 'e' ? L.dZ[ri] - d[1] : 0);
+      L.ext.push([x0, x0 + d[0], z0, z0 + d[1]]);
+    });
+    return L;
+  }
+
+  // every unit now carries its own box in mm, so the layout is simply those boxes in 600mm units
+  function computeLayoutFor(units) {
+    var L = { minX: 0, minZ: 0, wX: [], dZ: [], cumX: [0], cumZ: [0], ext: [] };
+    units.forEach(function (u) { L.ext.push([u.x0 / 600, u.x1 / 600, u.z0 / 600, u.z1 / 600]); });
+    return L;
+  }
+
+  function mapAxis(v, min, ws, cum, def) {
+    var f = Math.floor(v), i = f - min;
+    if (i < 0) return (v - min) * def;
+    if (i >= ws.length) return cum[ws.length] + (v - min - ws.length) * def;
+    return cum[i] + (v - f) * ws[i];
+  }
+
+  // true when no column holds two different widths and no row holds two
+  // different depths — the one condition under which the cells tile cleanly
+  function latticeConsistent(units) {
+    var wMap = {}, dMap = {};
+    for (var i = 0; i < units.length; i++) {
+      var u = units[i], d = unitDimsCells(u);
+      if (u.sq || u.ax || u.az) continue; // square / flush-aligned 600 units may share a row/column with units of another size (they sit flush to a side)
+      if (wMap[u.gx] !== undefined && Math.abs(wMap[u.gx] - d[0]) > 1e-9) return false;
+      if (dMap[u.gz] !== undefined && Math.abs(dMap[u.gz] - d[1]) > 1e-9) return false;
+      wMap[u.gx] = d[0];
+      dMap[u.gz] = d[1];
+    }
+    return true;
+  }
+
+  // called before drawing anything for unit j: its own height and its own
+  // lattice cell size (so zr()/xr() keep true physical sizes inside it)
+  function setUnitScale(j) {
+    heightScale = unitHeightMM(j) / 600;
+    var u = state.units[j];
+    var e = layout.ext[j];
+    if (u && e) {
+      curExt = e; curUnitRef = u;
+      curSx = e[1] - e[0];
+      curSz = e[3] - e[2];
+    } else {
+      curExt = null; curUnitRef = null;
+      curSx = 1; curSz = depthScale;
+    }
+  }
+
   // free rotation around all three axes — set once per frame in draw() from
   // state.theta (yaw/Y), state.pitch (X) and state.roll (Z). project() and
   // depthOf() both read these, so every caller rotates together without
@@ -1573,10 +1796,18 @@
   // place that turns a model-space point into a camera-space point
   function rotate3(x, y, z, theta) {
     var wy = y * heightScale;
-    var wz = z * depthScale;
+    var wx, wz;
+    if (curExt) {
+      // inside a unit: its local 0..1 fractions map onto its own box
+      wx = curExt[0] + (x - curUnitRef.gx) * (curExt[1] - curExt[0]);
+      wz = curExt[2] + (z - curUnitRef.gz) * (curExt[3] - curExt[2]);
+    } else {
+      wx = mapAxis(x, layout.minX, layout.wX, layout.cumX, 1);
+      wz = mapAxis(z, layout.minZ, layout.dZ, layout.cumZ, depthScale);
+    }
     var cosT = Math.cos(theta), sinT = Math.sin(theta);
-    var x1 = x * cosT - wz * sinT;
-    var z1 = x * sinT + wz * cosT;
+    var x1 = wx * cosT - wz * sinT;
+    var z1 = wx * sinT + wz * cosT;
     var y1 = wy;
     var cosP = Math.cos(pitch), sinP = Math.sin(pitch);
     var y2 = y1 * cosP - z1 * sinP;
@@ -1659,11 +1890,12 @@
   // scale + origin that fit the current path's footprint, whatever shape it
   // is. `topHeight` extends the sampled box upward (to 2) so a standing
   // screen doesn't get cropped out of frame.
+  var viewZoom = 1, viewPanX = 0, viewPanY = 0; // zoom factor and pan offset (px) of the picture
   function fitView(w, h, units, theta, topHeight) {
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     var heights = topHeight ? [0, 1, 2] : [0, 1];
     units.forEach(function (u, j) {
-      heightScale = unitHeightMM(j) / 600; // frame each unit at its own real height, not just the global default
+      setUnitScale(j); // frame each unit at its own real height and lattice cell size
       [0, 1].forEach(function (cx) {
         heights.forEach(function (cy) {
           [0, 1].forEach(function (cz) {
@@ -1681,6 +1913,11 @@
     var scale = Math.min(availW / (maxX - minX || 1), availH / (maxY - minY || 1), 92);
     var ox = w / 2 - scale * (minX + maxX) / 2;
     var oy = h * 0.44 - scale * (minY + maxY) / 2;
+    // zoom about the middle of the picture, then pan (see the zoom controls)
+    var cx = w / 2, cy = h / 2;
+    scale *= viewZoom;
+    ox = cx + (ox - cx) * viewZoom + viewPanX;
+    oy = cy + (oy - cy) * viewZoom + viewPanY;
     return { scale: scale, ox: ox, oy: oy, minX: minX, maxX: maxX, maxY: maxY };
   }
 
@@ -1767,6 +2004,8 @@
     var theta = state.theta;
     depthScale = state.unitDepth / 600;
     heightScale = state.unitHeight / 600;
+    layout = computeLayoutFor(units);
+    curSx = 1; curSz = depthScale; curExt = null; curUnitRef = null;
     pitch = state.flyAround.active ? FLY_PITCH[state.flyAround.viewpoint] : state.pitch;
     roll = state.roll;
 
@@ -1790,6 +2029,13 @@
     // color — never drawn into a saved recording or exported image
     if (hoveredUnitIndex !== -1 && hoveredUnitIndex < renderUnits.length && !captureActive && !imageExportBoost) {
       drawUnitHighlight(renderUnits[hoveredUnitIndex], hoveredUnitIndex, theta, view);
+    }
+    if (!captureActive && !imageExportBoost) {
+      var tgt = currentFaceTarget();
+      if (tgt && tgt.unit < renderUnits.length) drawFaceOverlay(tgt.unit, tgt.face, true, theta, view);
+      if (hoveredUnitIndex !== -1 && hoveredFace && hoveredUnitIndex < renderUnits.length && !(tgt && tgt.unit === hoveredUnitIndex && tgt.face === hoveredFace)) {
+        drawFaceOverlay(hoveredUnitIndex, hoveredFace, false, theta, view);
+      }
     }
 
     // cached for the hover tooltip (see handleHover below), which runs off
@@ -1897,7 +2143,7 @@
     // exports always fall back to the same ink color as every other unit
     var exportingMedia = captureActive || imageExportBoost;
     units.forEach(function (u, j) {
-      heightScale = unitHeightMM(j) / 600; // this unit's own real height, not necessarily the global default
+      setUnitScale(j); // this unit's own real height and cell size
       var isHero = j === 0;
       var isNewest = !exportingMedia && j === units.length - 1 && units.length > 1;
       var lineColor = isNewest ? colors.accent : colors.sketchLine;
@@ -1912,15 +2158,54 @@
       var visibleFaces = [];
       FACES.forEach(function (face) {
         if (!face.seam) { visibleFaces.push(face); return; }
-        var neighborJ = unitIndexAt(units, u.gx + face.seam.dx, u.gz + face.seam.dz);
-        if (neighborJ === -1) { visibleFaces.push(face); return; }
-        var thisH = unitHeightMM(j), neighborH = unitHeightMM(neighborJ);
-        if (neighborH >= thisH) return; // fully covered by the neighbor — stays interior, omitted
-        var splitRatio = neighborH / thisH;
-        var clippedVerts = face.verts.map(function (v) { return v[1] === 0 ? [v[0], splitRatio, v[2]] : v; });
-        visibleFaces.push({ verts: clippedVerts, fill: face.fill });
-      });
-      visibleFaces.forEach(function (face) {
+        var thisH = unitHeightMM(j);
+        var E = layout.ext[j];
+        var s = face.seam, alongX = s.dz !== 0;
+        var a0 = alongX ? E[0] : E[2], a1 = alongX ? E[1] : E[3];
+        var pThis = s.dz === 1 ? E[3] : s.dz === -1 ? E[2] : s.dx === 1 ? E[1] : E[0];
+        var vi = alongX ? 0 : 2; // which local coordinate runs along this face
+        // every unit touching this face: the part of the wall it covers, and how tall it is
+        var cover = [];
+        for (var nj = 0; nj < units.length; nj++) {
+          if (nj === j) continue;
+          var En = layout.ext[nj];
+          var pNb = s.dz === 1 ? En[2] : s.dz === -1 ? En[3] : s.dx === 1 ? En[0] : En[1];
+          if (Math.abs(pThis - pNb) > 1e-6) continue;
+          var n0 = alongX ? En[0] : En[2], n1 = alongX ? En[1] : En[3];
+          var lo = Math.max(a0, n0), hi = Math.min(a1, n1);
+          if (hi - lo < 1e-6) continue;
+          cover.push({ lo: lo, hi: hi, h: unitHeightMM(nj) });
+        }
+        if (!cover.length) { visibleFaces.push(face); return; }
+        function pushPart(fa, fb, clipRatio) {
+          var verts = face.verts.map(function (v) {
+            var nv = [v[0], v[1], v[2]];
+            nv[vi] = fa + v[vi] * (fb - fa);
+            if (clipRatio !== null && nv[1] === 0) nv[1] = clipRatio;
+            return nv;
+          });
+          visibleFaces.push({ verts: verts, fill: face.fill });
+        }
+        // split the wall at every neighbour edge; a stretch no neighbour covers is exterior and
+        // shows in full, a stretch beside a shorter neighbour shows only above its roofline,
+        // a stretch beside a same-height or taller neighbour is an interior partition (not drawn)
+        var cuts = [a0, a1];
+        cover.forEach(function (c) { cuts.push(c.lo, c.hi); });
+        cuts.sort(function (x, y) { return x - y; });
+        var span = a1 - a0, segs = [];
+        for (var k = 0; k < cuts.length - 1; k++) {
+          var s0 = cuts[k], s1 = cuts[k + 1];
+          if (s1 - s0 < 1e-6) continue;
+          var mid = (s0 + s1) / 2, hmax = -1;
+          cover.forEach(function (c) { if (c.lo <= mid && c.hi >= mid && c.h > hmax) hmax = c.h; });
+          var clip = hmax < 0 ? null : (hmax < thisH ? hmax / thisH : -1);
+          if (clip === -1) continue;
+          var last = segs[segs.length - 1];
+          if (last && Math.abs(last.fb - (s0 - a0) / span) < 1e-6 && last.clip === clip) last.fb = (s1 - a0) / span;
+          else segs.push({ fa: (s0 - a0) / span, fb: (s1 - a0) / span, clip: clip });
+        }
+        segs.forEach(function (sg) { pushPart(sg.fa, sg.fb, sg.clip); });
+      });      visibleFaces.forEach(function (face) {
         var sumZ = 0;
         face.verts.forEach(function (v) {
           sumZ += depthOf(u.gx + v[0], v[1], u.gz + v[2], theta);
@@ -1945,7 +2230,9 @@
         // depth-sort anchor at roughly the screen's own vertical mid-point,
         // so a tall 1200mm screen sorts correctly against nearby geometry
         var screenMidY = 1 + yr(screenHeightMM / 600) / 2;
-        var screenDepth = depthOf(u.gx + 0.5, screenMidY, u.gz + sConf.fixedVal, theta);
+        var screenDepth = sConf.axis === 'x'
+          ? depthOf(u.gx + 0.5, screenMidY, u.gz + sConf.fixedVal, theta)
+          : depthOf(u.gx + sConf.fixedVal, screenMidY, u.gz + 0.5, theta);
         all.push({ u: u, j: j, screenSide: screen.side, screenHeight: screenHeightMM, depth: screenDepth });
       }
     });
@@ -1956,7 +2243,7 @@
       // entries are interleaved across units in depth order, so heightScale
       // has to be re-set per entry (via fw.j) rather than once per unit —
       // pass 1's per-unit setting only lasted for that unit's own iteration
-      heightScale = unitHeightMM(fw.j) / 600;
+      setUnitScale(fw.j);
 
       if (fw.rimEdge) {
         var ra = project(u.gx + fw.rimEdge[0][0], fw.rimEdge[0][1], u.gz + fw.rimEdge[0][2], theta, scale, originX, originY);
@@ -2006,7 +2293,7 @@
   // click would actually hit.
   function drawUnitHighlight(u, idx, theta, view) {
     var scale = view.scale, ox = view.ox, oy = view.oy;
-    heightScale = unitHeightMM(idx) / 600;
+    setUnitScale(idx);
     var corners2d = [];
     for (var cx = 0; cx <= 1; cx++) {
       for (var cy = 0; cy <= 1; cy++) {
@@ -2047,7 +2334,9 @@
   // ---- drag to rotate: horizontal drag = yaw (Y axis), vertical drag =
   // pitch (X axis); roll (Z axis) has its own slider below since a single
   // 2D drag can't carry a third independent axis ----
-  function pointerDown(x, y) {
+  var panning = false; // Shift+drag (or middle-button drag) moves the picture instead of rotating it
+  function pointerDown(x, y, e) {
+    panning = !!(e && (e.shiftKey || e.button === 1));
     state.dragging = true;
     state.lastX = x; state.lastY = y;
     pointerMoved = 0; // reset the click-vs-drag distance tracker (see pointerUp)
@@ -2058,6 +2347,7 @@
     var dx = x - state.lastX, dy = y - state.lastY;
     state.lastX = x; state.lastY = y;
     pointerMoved += Math.abs(dx) + Math.abs(dy);
+    if (panning) { viewPanX += dx; viewPanY += dy; return; }
     state.theta += dx * 0.008;
     state.pitch += dy * 0.008;
   }
@@ -2073,6 +2363,8 @@
     canvas.style.cursor = state.placeMode ? 'crosshair' : 'grab';
     if (state.placeMode && pointerMoved < CLICK_MOVE_THRESHOLD && e) {
       applyPlacementAtPoint(e.clientX, e.clientY);
+    } else if (!state.placeMode && pointerMoved < CLICK_MOVE_THRESHOLD && e && !panning) {
+      pickFaceAtPoint(e.clientX, e.clientY);
     }
   }
 
@@ -2090,7 +2382,7 @@
     var best = -1, bestDepth = Infinity;
     for (var j = 0; j < hoverUnits.length; j++) {
       var u = hoverUnits[j];
-      heightScale = unitHeightMM(j) / 600; // this unit's own silhouette, not the global default
+      setUnitScale(j); // this unit's own silhouette, not the global default
       var corners2d = [];
       var depthSum = 0;
       for (var cx = 0; cx <= 1; cx++) {
@@ -2110,6 +2402,96 @@
     return best;
   }
 
+  // which side face of unit idx is under the cursor ('front' | 'back' | 'left' | 'right')
+  function hitTestFace(idx, clientX, clientY) {
+    if (!hoverView || idx < 0 || !hoverUnits[idx]) return '';
+    var rect = canvas.getBoundingClientRect();
+    var mx = clientX - rect.left, my = clientY - rect.top;
+    var u = hoverUnits[idx];
+    setUnitScale(idx);
+    var centerDepth = project(u.gx + 0.5, 0.5, u.gz + 0.5, hoverTheta, hoverView.scale, hoverView.ox, hoverView.oy)[2];
+    var cands = [];
+    FACES.forEach(function (f) {
+      if (!f.seam) return;
+      var pts = f.verts.map(function (v) { return project(u.gx + v[0], v[1], u.gz + v[2], hoverTheta, hoverView.scale, hoverView.ox, hoverView.oy); });
+      var d = 0, cx = 0, cy = 0;
+      pts.forEach(function (q) { d += q[2]; cx += q[0]; cy += q[1]; });
+      cands.push({ name: faceNameOfDir(f.seam), poly: pts.map(function (q) { return [q[0], q[1]]; }), depth: d / pts.length, cx: cx / pts.length, cy: cy / pts.length });
+    });
+    var best = '', bestD = Infinity;
+    cands.forEach(function (c) { if (pointInPoly(mx, my, c.poly) && c.depth < bestD) { bestD = c.depth; best = c.name; } });
+    if (best) return best;
+    // over the open top: take the nearest face that looks towards the viewer
+    var bd = Infinity;
+    cands.forEach(function (c) {
+      if (c.depth > centerDepth) return;
+      var dd = (c.cx - mx) * (c.cx - mx) + (c.cy - my) * (c.cy - my);
+      if (dd < bd) { bd = dd; best = c.name; }
+    });
+    return best;
+  }
+
+  // lights up and names one face of one unit
+  function drawFaceOverlay(idx, face, strong, theta, view) {
+    var u = state.units[idx];
+    if (!u) return;
+    setUnitScale(idx);
+    var f = null;
+    FACES.forEach(function (ff) { if (ff.seam && faceNameOfDir(ff.seam) === face) f = ff; });
+    if (!f) return;
+    var pts = f.verts.map(function (v) { return project(u.gx + v[0], v[1], u.gz + v[2], theta, view.scale, view.ox, view.oy); });
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+    ctx.closePath();
+    ctx.globalAlpha = strong ? 0.34 : 0.2;
+    ctx.fillStyle = colors.accent;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = strong ? 2.6 : 1.6;
+    ctx.strokeStyle = colors.accent;
+    ctx.stroke();
+    var cx = 0, cy = 0;
+    pts.forEach(function (q) { cx += q[0]; cy += q[1]; });
+    cx /= pts.length; cy /= pts.length;
+    var txt = face.toUpperCase();
+    ctx.font = '600 10px "Courier New", monospace';
+    var tw = ctx.measureText(txt).width;
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - tw / 2 - 4, cy - 8, tw + 8, 16);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = colors.accent;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  // the face that is lit all the time: where the next unit will go
+  function currentFaceTarget() {
+    if (faceTargetSource === 'attach' && attachUnitSelect && attachFaceSelect) {
+      var i = parseInt(attachUnitSelect.value, 10);
+      if (i >= 0 && i < state.units.length) return { unit: i, face: attachFaceSelect.value };
+    }
+    var li = state.units.length - 1;
+    var face = FACE_DIR[state.direction] ? state.direction : faceNameOfDir(state.dirHistory[li] || { dx: 1, dz: 0 });
+    return { unit: li, face: face };
+  }
+
+  // a click on the picture (when no accessory is armed) picks that unit and the face clicked
+  function pickFaceAtPoint(clientX, clientY) {
+    var idx = hitTestUnit(clientX, clientY);
+    if (idx === -1) return;
+    var face = hitTestFace(idx, clientX, clientY);
+    if (!face) return;
+    attachUnitSelect.value = String(idx);
+    attachFaceSelect.value = face;
+    faceTargetSource = 'attach';
+    attachStatus.textContent = 'Unit ' + pad3(idx + 1) + ', ' + face + ' face picked. Set the size under Base Units, then press Add unit.';
+  }
+
   // ---- hover: shows which unit number is under the cursor, and which
   // unit (if any) is currently "active" for click-to-place, via
   // hoveredUnitIndex — read every frame by drawUnitHighlight() below so
@@ -2118,6 +2500,8 @@
   // the tooltip and the highlight are live-editing aids that don't belong
   // in a saved clip or image, or make sense mid-orbit-drag.
   var hoveredUnitIndex = -1;
+  var hoveredFace = '';            // which face of the hovered unit the cursor is over
+  var faceTargetSource = 'stepper'; // whose face is lit as "where the next unit goes": 'stepper' | 'attach'
   function handleHover(clientX, clientY) {
     if (state.dragging || state.recording || imageExportBoost || !hoverView) {
       unitHoverTip.hidden = true;
@@ -2126,6 +2510,7 @@
     }
     var best = hitTestUnit(clientX, clientY);
     hoveredUnitIndex = best;
+    hoveredFace = best === -1 ? '' : hitTestFace(best, clientX, clientY);
     if (best === -1) {
       unitHoverTip.hidden = true;
       return;
@@ -2144,7 +2529,8 @@
     }
     var accessoryText = accessories.length ? (' · ' + accessories.join(', ')) : '';
     unitHoverTip.textContent = 'Unit ' + pad3(best + 1) + (best === 0 ? ' · reference' : '') +
-      ' · ' + state.unitDepth + 'd × ' + unitHeightMM(best) + 'h' + accessoryText;
+      (hoveredFace ? ' · ' + hoveredFace + ' face' : '') +
+      ' · ' + unitFootprintMM(hoverUnits[best]).join(' × ') + ' × ' + unitHeightMM(best) + 'h' + accessoryText;
     unitHoverTip.hidden = false;
   }
 
@@ -2199,10 +2585,33 @@
     }, 2500);
   }
 
-  canvas.addEventListener('pointerdown', function (e) { canvas.setPointerCapture(e.pointerId); pointerDown(e.clientX, e.clientY); });
+  canvas.addEventListener('pointerdown', function (e) { canvas.setPointerCapture(e.pointerId); pointerDown(e.clientX, e.clientY, e); });
   canvas.addEventListener('pointermove', function (e) { pointerMove(e.clientX, e.clientY); handleHover(e.clientX, e.clientY); });
   canvas.addEventListener('pointerup', function (e) { pointerUp(e); });
   canvas.addEventListener('pointercancel', function (e) { pointerUp(e); });
+  // ---- zoom: mouse wheel over the picture, or the + / - / Fit buttons in its
+  // corner. Hover, click-to-place and unit picking all read the same drawn
+  // view, so they keep working at any zoom. Shift+drag moves the picture.
+  var ZOOM_MIN = 0.4, ZOOM_MAX = 8;
+  function zoomBy(factor, cx, cy) {
+    var rect = canvas.getBoundingClientRect();
+    var mx = cx == null ? rect.width / 2 : cx, my = cy == null ? rect.height / 2 : cy;
+    var nz = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, viewZoom * factor));
+    var ratio = nz / viewZoom;
+    var ccx = rect.width / 2, ccy = rect.height / 2;
+    viewPanX = (mx - ccx) - ((mx - ccx) - viewPanX) * ratio;
+    viewPanY = (my - ccy) - ((my - ccy) - viewPanY) * ratio;
+    viewZoom = nz;
+  }
+  function resetZoom() { viewZoom = 1; viewPanX = 0; viewPanY = 0; }
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    zoomBy(Math.pow(1.0015, -e.deltaY), e.clientX - rect.left, e.clientY - rect.top);
+  }, { passive: false });
+  document.getElementById('zoomInBtn').addEventListener('click', function () { zoomBy(1.25); });
+  document.getElementById('zoomOutBtn').addEventListener('click', function () { zoomBy(0.8); });
+  document.getElementById('zoomFitBtn').addEventListener('click', resetZoom);
   canvas.addEventListener('pointerleave', function () { unitHoverTip.hidden = true; hoveredUnitIndex = -1; });
 
   // ---- controls ----
@@ -2224,6 +2633,7 @@
   var resetViewBtn = document.getElementById('resetView');
   var unitHeightSelect = document.getElementById('unitHeight');
   var unitDepthSelect = document.getElementById('unitDepth');
+  var unitWidthSelect = document.getElementById('unitWidth');
   var unitSizeLabel = document.getElementById('unitSizeLabel');
   var plantingOptionSelect = document.getElementById('plantingOption');
   var plantingPlaceStatus = document.getElementById('plantingPlaceStatus');
@@ -2261,7 +2671,6 @@
   var saveBuildStatus = document.getElementById('saveBuildStatus');
   var exportObjBtn = document.getElementById('exportObjBtn');
   var exportObjStatus = document.getElementById('exportObjStatus');
-  var attachHeightSelect = document.getElementById('attachHeight');
   var unitHeightPlaceSelect = document.getElementById('unitHeightPlaceSelect');
   var unitHeightPlaceStatus = document.getElementById('unitHeightPlaceStatus');
 
@@ -2288,28 +2697,56 @@
     });
   }
 
-  // keeps the small dimension readout in sync with whatever depth/height
-  // is currently selected — depth applies to the whole build immediately
-  // (it's still one shared value), height only applies to whichever unit
-  // gets created next (stepper + or Add Unit's "Match build default"),
-  // hence the differently-worded halves of this label
+  // the size readout. Width, depth and height are the size of the NEXT unit; they stay on
+  // whatever the newest unit is until changed, so "straight on" repeats the last unit.
   function syncUnitSizeLabel() {
-    unitSizeLabel.textContent = '600w × ' + state.unitDepth + 'd (whole build) × ' + state.unitHeight + 'h (next unit)';
+    unitSizeLabel.textContent = 'next unit ' + state.nextW + 'w \u00d7 ' + state.nextD + 'd \u00d7 ' + state.unitHeight + 'h';
+  }
+
+  // with only the first unit in the build, the size dropdowns simply resize that unit, so you
+  // can start a build at any size
+  function resizeRootIfAlone() {
+    if (state.units.length !== 1) return;
+    var u = state.units[0];
+    u.w = state.nextW; u.d = state.nextD; u.rot = 0;
+    u.x1 = u.x0 + u.w; u.z1 = u.z0 + u.d;
+    state.unitHeights[0] = state.unitHeight;
   }
 
   unitHeightSelect.addEventListener('change', function () {
     state.unitHeight = parseInt(this.value, 10);
+    resizeRootIfAlone();
     syncUnitSizeLabel();
     refreshXlsxLink();
   });
-
+  unitWidthSelect.addEventListener('change', function () {
+    state.nextW = 600; // base units are always 600mm wide
+    resizeRootIfAlone();
+    syncUnitSizeLabel();
+    refreshXlsxLink();
+    updateBuildMetrics();
+  });
   unitDepthSelect.addEventListener('change', function () {
-    state.unitDepth = parseInt(this.value, 10);
+    state.nextD = parseInt(this.value, 10);
+    resizeRootIfAlone();
     syncUnitSizeLabel();
     refreshXlsxLink();
-    updateBuildMetrics(); // depth feeds directly into every area figure
+    updateBuildMetrics();
   });
 
+  // changes every unit that has the same depth as Unit 001 to the depth in the dropdown
+  document.getElementById('depthAllBtn').addEventListener('click', function () {
+    var res = applyDepthToAll(parseInt(unitDepthSelect.value, 10));
+    if (res === 'ok') {
+      addStatus.textContent = 'Depth applied to the whole build.';
+      refreshXlsxLink(); updateBuildMetrics(); refresh();
+    } else if (res === 'legacy') {
+      addStatus.textContent = 'This build can\u2019t be resized as a whole (a unit it was built from is missing).';
+    } else {
+      addStatus.textContent = res === 'mismatch' ? lastPlaceMsg : 'Resizing would make units overlap, so nothing was changed.';
+      showNotice(addStatus.textContent);
+    }
+  });
   // ---- Base Accessories: Planting / Seating / Screening each get their
   // own "choose an option" dropdown — no separate arm/disarm button. Simply
   // touching a category's dropdown (or, for Screening, its face dropdown)
@@ -2389,9 +2826,18 @@
   var undoStack = [];
   var UNDO_MAX = 300;
 
+  // a unit is {gx, gz} plus, only when needed, corner:true (a D x D corner
+  // unit) and/or ori:'z' (a standard unit running along z on a turned leg).
+  // Files and snapshots from before corner units existed have neither, which
+  // reads as "standard, running along x" — exactly how they always behaved.
+  function cloneUnit(u) {
+    var c = { gx: u.gx, gz: u.gz || 0, x0: u.x0, x1: u.x1, z0: u.z0, z1: u.z1, w: u.w, d: u.d, rot: u.rot ? 1 : 0, p: u.p == null ? -1 : u.p, hd: u.hd || 'x' };
+    if (u.f) c.f = u.f;
+    return c;
+  }
   function snapshotState() {
     return {
-      units: state.units.map(function (u) { return { gx: u.gx, gz: u.gz }; }),
+      units: state.units.map(cloneUnit),
       dirHistory: state.dirHistory.map(function (d) { return { dx: d.dx, dz: d.dz }; }),
       direction: state.direction,
       toppers: state.toppers.map(function (t) { return { type: t.type }; }),
@@ -2424,6 +2870,7 @@
     state.toppers = snap.toppers;
     state.screens = snap.screens;
     state.unitHeights = snap.unitHeights;
+    syncSizeFromLast();
     disarmBuildAnim();
     updateUndoAvailability();
     refresh();
@@ -2439,45 +2886,119 @@
     disarmBuildAnim();
   }
 
-  function addUnit() {
-    if (state.units.length >= 100) return;
-    var lastDir = state.dirHistory[state.dirHistory.length - 1];
-    var dir = lastDir;
-    if (state.direction === 'right') dir = rotateRight90(lastDir);
-    else if (state.direction === 'left') dir = rotateLeft90(lastDir);
-    var last = state.units[state.units.length - 1];
-    var next = { gx: last.gx + dir.dx, gz: last.gz + dir.dz };
-    if (occupied(state.units, next.gx, next.gz)) return; // would overlap an existing module
-    pushUndo();
-    // bakes in whatever the Height dropdown currently shows — so changing
-    // it, then pressing +, is how heights vary along a linear sequence;
-    // units already built stay exactly as they were, unaffected
-    pushNewUnit(next, dir, state.unitHeight);
-    // a turn is a one-off nudge for this cube only — heading always settles
-    // back to Straight On afterward rather than compounding on every + click
-    state.direction = 'straight';
-    directionSelect.value = 'straight';
+  var FACE_ORDER = ['front', 'back', 'left', 'right'];
+  var lastPlaceMsg = '';
+  function axisOfDir(dir) { return dir.dz !== 0 ? 'z' : 'x'; }
+  function faceNameOfDir(dir) { return dir.dz > 0 ? 'front' : dir.dz < 0 ? 'back' : dir.dx < 0 ? 'left' : 'right'; }
+  function unitBox(u) { return [u.x0, u.x1, u.z0, u.z1]; }
+  function boxesOverlap(a, b) { return a[0] < b[1] - 1 && b[0] < a[1] - 1 && a[2] < b[3] - 1 && b[2] < a[3] - 1; }
+  function makeFirstUnit(w, d) { return { gx: 0, gz: 0, x0: 0, x1: w, z0: 0, z1: d, w: w, d: d, rot: 0, p: -1, hd: 'x' }; }
+
+  // Works out the box of a new w x d (mm) unit placed against face `dir` of unit `src`. The side
+  // of the new unit that touches must be exactly as wide as the face it touches (so two units
+  // never meet with different widths); the unit is turned to make that so, and refused when none
+  // of its sides is that wide. Heights are free to differ.
+  function placeAgainst(src, dir, w, d) {
+    var E, rot;
+    if (dir.dz !== 0) { E = src.x1 - src.x0; rot = (w === E) ? 0 : (d === E ? 1 : -1); }
+    else { E = src.z1 - src.z0; rot = (d === E) ? 0 : (w === E ? 1 : -1); }
+    if (rot < 0) return { error: 'mismatch', E: E };
+    var sx = rot ? d : w, sz = rot ? w : d, b;
+    if (dir.dz !== 0) { var z0 = dir.dz > 0 ? src.z1 : src.z0 - sz; b = [src.x0, src.x0 + sx, z0, z0 + sz]; }
+    else { var x0 = dir.dx > 0 ? src.x1 : src.x0 - sx; b = [x0, x0 + sx, src.z0, src.z0 + sz]; }
+    return { box: b, rot: rot };
   }
 
-  // attaches a new cube directly to a chosen face of any existing unit —
-  // not just the last one deployed, so the run can branch out from
-  // anywhere already built rather than only ever extending from its tip.
-  // heightOverrideMM lets this one new unit stand taller or shorter than
-  // the rest of the run (depth always matches the shared build depth —
-  // only height can differ between neighbors); null follows the global
-  // Unit Size height, same as every stepper-added unit always has.
-  function addUnitAtFace(sourceIndex, face, heightOverrideMM) {
+  // adds a w x d x h unit onto face `dir` of unit number srcIndex.
+  // Returns 'ok', 'limit', 'occupied', 'mismatch' (see lastPlaceMsg) or 'no-source'.
+  function placeUnit(srcIndex, dir, w, d, h) {
     if (state.units.length >= 100) return 'limit';
-    var src = state.units[sourceIndex];
+    var src = state.units[srcIndex];
     if (!src) return 'no-source';
-    var dir = FACE_DIR[face];
-    var next = { gx: src.gx + dir.dx, gz: src.gz + dir.dz };
-    if (occupied(state.units, next.gx, next.gz)) return 'occupied';
+    var r = placeAgainst(src, dir, w, d);
+    if (r.error) {
+      lastPlaceMsg = 'No ' + r.E + 'mm side on a ' + w + ' \u00d7 ' + d + ' unit, so it can\u2019t sit on that face. Change the width or depth so one side is ' + r.E + 'mm.';
+      return 'mismatch';
+    }
+    for (var i = 0; i < state.units.length; i++) {
+      if (boxesOverlap(r.box, unitBox(state.units[i]))) return 'occupied';
+    }
+    var next = { gx: state.nextId++, gz: 0, x0: r.box[0], x1: r.box[1], z0: r.box[2], z1: r.box[3], w: w, d: d, rot: r.rot, p: src.gx, f: faceNameOfDir(dir), hd: axisOfDir(dir) };
     pushUndo();
-    pushNewUnit(next, dir, heightOverrideMM);
+    pushNewUnit(next, dir, h);
     return 'ok';
   }
 
+  // the stepper (+): straight on from the newest unit (same heading as it was added with), or
+  // onto a chosen face of the newest unit. Size comes from the Width / Depth / Height dropdowns,
+  // which carry on from the last unit until they are changed.
+  function addUnit() {
+    var lastIdx = state.units.length - 1;
+    var dir = FACE_DIR[state.direction] || state.dirHistory[lastIdx];
+    var res = placeUnit(lastIdx, dir, state.nextW, state.nextD, state.unitHeight);
+    if (res === 'ok') { state.direction = 'straight'; directionSelect.value = 'straight'; }
+    return res;
+  }
+
+  function addUnitAtFace(sourceIndex, face) {
+    return placeUnit(sourceIndex, FACE_DIR[face], state.nextW, state.nextD, state.unitHeight);
+  }
+
+  // changes the depth of every unit that has the same depth as Unit 001 (units of another
+  // depth, such as a 600 x 600 turn unit in a 450 deep run, keep theirs). Every unit is
+  // re-placed against the one it was attached to; refused if anything stops lining up.
+  function applyDepthToAll(dv) {
+    var units = state.units.map(cloneUnit);
+    var rootD = units[0].d, idx = {};
+    units.forEach(function (u, i) { idx[u.gx] = i; });
+    for (var i = 0; i < units.length; i++) {
+      var u = units[i];
+      var nd = u.d === rootD ? dv : u.d;
+      if (i === 0) {
+        var sx0 = u.rot ? nd : u.w, sz0 = u.rot ? u.w : nd;
+        u.x1 = u.x0 + sx0; u.z1 = u.z0 + sz0; u.d = nd;
+        continue;
+      }
+      var pi = idx[u.p];
+      if (pi === undefined || pi >= i || !FACE_DIR[u.f]) return 'legacy';
+      var r = placeAgainst(units[pi], FACE_DIR[u.f], u.w, nd);
+      if (r.error) { lastPlaceMsg = 'A ' + u.w + ' \u00d7 ' + nd + ' unit would not match the ' + r.E + 'mm face it sits on.'; return 'mismatch'; }
+      u.x0 = r.box[0]; u.x1 = r.box[1]; u.z0 = r.box[2]; u.z1 = r.box[3]; u.rot = r.rot; u.d = nd;
+    }
+    for (var a = 0; a < units.length; a++) {
+      for (var b = a + 1; b < units.length; b++) {
+        if (boxesOverlap(unitBox(units[a]), unitBox(units[b]))) return 'occupied';
+      }
+    }
+    pushUndo();
+    state.units = units;
+    disarmBuildAnim();
+    return 'ok';
+  }
+
+  // keeps the size dropdowns on the newest unit's size, which is what "straight on" repeats
+  function setSelectValue(sel, v) {
+    var s = String(v), has = false;
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === s) has = true;
+    if (!has) {
+      var o = document.createElement('option');
+      o.value = s; o.textContent = s + 'mm';
+      var placed = false;
+      for (var k = 0; k < sel.options.length; k++) {
+        if (parseInt(sel.options[k].value, 10) > v) { sel.insertBefore(o, sel.options[k]); placed = true; break; }
+      }
+      if (!placed) sel.appendChild(o);
+    }
+    sel.value = s;
+  }
+  function syncSizeFromLast() {
+    var li = state.units.length - 1, u = state.units[li];
+    if (!u) return;
+    state.nextW = 600; state.nextD = u.d; state.unitHeight = unitHeightMM(li);
+    setSelectValue(unitWidthSelect, state.nextW);
+    setSelectValue(unitDepthSelect, state.nextD);
+    setSelectValue(unitHeightSelect, state.unitHeight);
+  }
   function removeUnit() {
     if (state.units.length <= 1) return;
     pushUndo();
@@ -2487,6 +3008,7 @@
     state.screens.pop();
     state.unitHeights.pop();
     disarmBuildAnim();
+    syncSizeFromLast();
   }
 
   // removes any one unit by index — unlike the stepper's "–" (which only
@@ -2507,6 +3029,7 @@
     state.screens.splice(index, 1);
     state.unitHeights.splice(index, 1);
     disarmBuildAnim();
+    syncSizeFromLast();
     return 'ok';
   }
 
@@ -2515,7 +3038,8 @@
   // build-step animation, leaving the model itself untouched)
   function clearBuild() {
     pushUndo();
-    state.units = [{ gx: 0, gz: 0 }];
+    state.units = [makeFirstUnit(state.nextW, state.nextD)];
+    state.nextId = 1;
     state.dirHistory = [{ dx: 1, dz: 0 }];
     state.direction = 'straight';
     directionSelect.value = 'straight';
@@ -2524,6 +3048,25 @@
     state.unitHeights = [state.unitHeight]; // bakes in whatever the Height dropdown shows right now
     disarmBuildAnim();
   }
+  // every single dropdown is only as wide as the option it currently shows
+  var fitCtx = document.createElement('canvas').getContext('2d');
+  function fitSelect(sel) {
+    var cs = getComputedStyle(sel);
+    if (!sel.options.length || sel.selectedIndex < 0) return;
+    fitCtx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    var txt = sel.options[sel.selectedIndex].text;
+    if (cs.textTransform === 'uppercase') txt = txt.toUpperCase();
+    var ls = parseFloat(cs.letterSpacing) || 0;
+    var w = fitCtx.measureText(txt).width + ls * txt.length;
+    var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    sel.style.width = Math.ceil(w + pad + 6) + 'px';
+  }
+  function fitAllSelects() {
+    var all = document.querySelectorAll('select');
+    for (var i = 0; i < all.length; i++) fitSelect(all[i]);
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.tagName === 'SELECT') fitSelect(e.target); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAllSelects);
 
   function refresh() {
     var count = state.units.length;
@@ -2548,11 +3091,36 @@
     if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
     exportObjBtn.removeAttribute('href');
     exportObjBtn.removeAttribute('download');
+    fitAllSelects();
   }
 
   dec.addEventListener('click', function () { removeUnit(); refresh(); });
-  inc.addEventListener('click', function () { addUnit(); refresh(); });
-
+  var noticeBox = document.getElementById('noticeBox');
+  var noticeText = document.getElementById('noticeText');
+  var noticeTimer = null;
+  function showNotice(msg) {
+    if (!msg) return;
+    noticeText.textContent = msg;
+    noticeBox.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () { noticeBox.hidden = true; }, 12000);
+  }
+  document.getElementById('noticeClose').addEventListener('click', function () { noticeBox.hidden = true; clearTimeout(noticeTimer); });
+  var addStatus = document.getElementById('addStatus');
+  var ADD_IDLE_TEXT = addStatus.textContent;
+  var ADD_MSG = {
+    occupied: 'That spot is already built on.',
+    limit: 'The build is at the 100-unit limit.'
+  };
+  inc.addEventListener('click', function () {
+    faceTargetSource = 'stepper';
+    var res = addUnit();
+    if (res === 'ok') { addStatus.textContent = ADD_IDLE_TEXT; refresh(); }
+    else {
+      addStatus.textContent = res === 'mismatch' ? lastPlaceMsg : (ADD_MSG[res] || '');
+      showNotice(addStatus.textContent);
+    }
+  });
   // clears the whole run — destructive, so the first click just arms it
   // ("Confirm?") and a second click within 4s actually clears; anything
   // else (a timeout, or building on) cancels the arm
@@ -2584,6 +3152,7 @@
 
   directionSelect.addEventListener('change', function () {
     state.direction = this.value;
+    faceTargetSource = 'stepper';
   });
 
   // rebuilds the "add unit to build" dropdown, same viewer/editor pattern as
@@ -2606,23 +3175,23 @@
   attachAddBtn.addEventListener('click', function () {
     var sourceIndex = parseInt(attachUnitSelect.value, 10);
     var face = attachFaceSelect.value;
-    // "Match build default" bakes in whatever the Height dropdown shows
-    // right now, same as the stepper does — not a live link, so a later
-    // change to that dropdown won't retroactively resize this unit either
-    var heightOverride = attachHeightSelect.value === '' ? state.unitHeight : parseInt(attachHeightSelect.value, 10);
-    var result = addUnitAtFace(sourceIndex, face, heightOverride);
+    var result = addUnitAtFace(sourceIndex, face);
     if (result === 'ok') {
-      attachStatus.textContent = 'Added.';
+      attachStatus.textContent = 'Added on the ' + face + ' face of Unit ' + pad3(sourceIndex + 1) + '.';
       refresh();
+    } else if (result === 'mismatch') {
+      attachStatus.textContent = lastPlaceMsg;
+      showNotice(lastPlaceMsg);
     } else if (result === 'occupied') {
-      attachStatus.textContent = 'That face is already built against — pick another.';
+      attachStatus.textContent = 'That face is already built against \u2014 pick another.';
     } else if (result === 'limit') {
-      attachStatus.textContent = 'Run is at the 100-build limit.';
+      attachStatus.textContent = 'The build is at the 100-unit limit.';
     } else {
       attachStatus.textContent = '';
     }
   });
-
+  attachUnitSelect.addEventListener('change', function () { faceTargetSource = 'attach'; });
+  attachFaceSelect.addEventListener('change', function () { faceTargetSource = 'attach'; });
   attachDeleteBtn.addEventListener('click', function () {
     var index = parseInt(attachUnitSelect.value, 10);
     var result = deleteUnitAt(index);
@@ -2677,6 +3246,7 @@
     state.pitch = -0.85; // back to the same default the build starts with
     state.roll = 0;
     rollSlider.value = 0;
+    resetZoom();
     stopFlyAround();
   });
 
@@ -2794,7 +3364,7 @@
   // script-driven click on a throwaway anchor is what embedded/sandboxed
   // views are most likely to silently swallow.
   var TOPPER_LABEL = { planting: 'Option 1: General planting', ferns: 'Option 2: Ferns', horsetail: 'Option 3: Great Horsetail', seat: 'Option 3: Slatted seating', none: 'None' };
-  var SCREEN_LABEL = { front: 'Front', back: 'Back', none: 'None' };
+  var SCREEN_LABEL = { front: 'Front', back: 'Back', left: 'Left', right: 'Right', none: 'None' };
 
   // every module is fixed at 600mm along the axis it extends the run in,
   // regardless of heading or branch, so "linear metres of build" is just
@@ -2805,19 +3375,43 @@
   // for this rollup — three distinct options under the one Planting
   // dropdown, not three separate categories.
   var MODULE_SPAN_M = 0.6;
+  // a unit's real footprint in mm [width, depth]: standard 600 x D, a unit
+  // on a turned leg D x 600, a corner unit D x D
+  function unitFootprintMM(u) {
+    return [Math.round(u.x1 - u.x0), Math.round(u.z1 - u.z0)];
+  }
+  function unitAreaM2(u) {
+    var f = unitFootprintMM(u);
+    return (f[0] / 1000) * (f[1] / 1000);
+  }
+  // metres of run a unit contributes: its own length along the direction it was added in
+  function unitSpanM(u) {
+    var f = unitFootprintMM(u);
+    return (u.hd === 'z' ? f[1] : f[0]) / 1000;
+  }  function isPlantedTopper(t) {
+    return !!t && (t.type === 'planting' || t.type === 'ferns' || t.type === 'horsetail');
+  }
   function computeBuildMetrics() {
-    var footprintM2 = MODULE_SPAN_M * (state.unitDepth / 1000);
+    var footprintM2 = unitAreaM2(state.units[0]); // the reference unit
     var totalUnits = state.units.length;
-    var plantingUnits = state.toppers.filter(function (t) {
-      return t.type === 'planting' || t.type === 'ferns' || t.type === 'horsetail';
-    }).length;
+    var buildAreaM2 = 0, buildLinearM = 0, plantedAreaM2 = 0, plantedLinearM = 0, seatLinearM = 0, seatAreaM2 = 0, plantingUnits = 0;
+    state.units.forEach(function (u, i) {
+      var a = unitAreaM2(u), span = unitSpanM(u), t = state.toppers[i];
+      buildAreaM2 += a;
+      buildLinearM += span;
+      if (isPlantedTopper(t)) { plantingUnits++; plantedAreaM2 += a; plantedLinearM += span; }
+      if (t && t.type === 'seat') { seatAreaM2 += a; seatLinearM += span; }
+    });
     return {
       footprintM2: footprintM2,
       totalUnits: totalUnits,
       plantingUnits: plantingUnits,
-      buildAreaM2: totalUnits * footprintM2,
-      buildLinearM: totalUnits * MODULE_SPAN_M,
-      plantedAreaM2: plantingUnits * footprintM2
+      buildAreaM2: buildAreaM2,
+      buildLinearM: buildLinearM,
+      plantedAreaM2: plantedAreaM2,
+      plantedLinearM: plantedLinearM,
+      seatAreaM2: seatAreaM2,
+      seatLinearM: seatLinearM
     };
   }
 
@@ -2837,7 +3431,7 @@
   function buildSummaryRows() {
     var topperCounts = { planting: 0, ferns: 0, horsetail: 0, seat: 0, none: 0 };
     state.toppers.forEach(function (t) { topperCounts[t.type] = (topperCounts[t.type] || 0) + 1; });
-    var screenCounts = { front: 0, back: 0, none: 0 };
+    var screenCounts = { front: 0, back: 0, left: 0, right: 0, none: 0 };
     var screenHeightCounts = { 600: 0, 1200: 0 };
     state.screens.forEach(function (s) {
       screenCounts[s.side || 'none'] = (screenCounts[s.side || 'none'] || 0) + 1;
@@ -2855,7 +3449,7 @@
     var rows = [];
 
     rows.push(['UNIT-BY-UNIT LIST']);
-    rows.push(['Unit', 'Grid position (x,z)', 'Height (mm)', 'Topper', 'Screen']);
+    rows.push(['Unit', 'Position x,z (mm)', 'Height (mm)', 'Topper', 'Screen', 'Type / footprint (w x d mm)']);
     state.units.forEach(function (u, i) {
       var topperType = (state.toppers[i] && state.toppers[i].type) || 'none';
       var s = state.screens[i];
@@ -2864,18 +3458,19 @@
       var heightLabel = unitH + (unitH === state.unitHeight ? ' (matches current default)' : ' (differs from current default)');
       rows.push([
         'Unit ' + pad3(i + 1) + (i === 0 ? ' (reference)' : ''),
-        u.gx + ',' + u.gz,
+        u.x0 + ',' + u.z0,
         heightLabel,
         TOPPER_LABEL[topperType],
-        screenLabel
+        screenLabel,
+        (u.w === u.d ? 'Square' : 'Rectangular') + ' ' + unitFootprintMM(u).join(' x ')
       ]);
     });
 
     rows.push([]);
     rows.push(['CUBE COMPONENTS']);
     rows.push(['Component', 'Quantity']);
-    rows.push(['Unit size (w x d x default h, mm)', '600 x ' + state.unitDepth + ' x ' + state.unitHeight]);
-    rows.push(['Unit footprint (m2 each)', fmt(footprintM2)]);
+    rows.push(['Reference unit size (w x d x h, mm)', state.units[0].w + ' x ' + state.units[0].d + ' x ' + unitHeightMM(0)]);
+    rows.push(['Reference unit footprint (m2)', fmt(footprintM2)]);
     rows.push(['Base panels (1 per unit)', totalUnits]);
     rows.push(['Wall panels (4 per unit)', totalUnits * 4]);
     rows.push(['Topper - General planting', topperCounts.planting]);
@@ -2885,6 +3480,8 @@
     rows.push(['Topper - None', topperCounts.none]);
     rows.push(['Screen - Front', screenCounts.front]);
     rows.push(['Screen - Back', screenCounts.back]);
+    rows.push(['Screen - Left', screenCounts.left]);
+    rows.push(['Screen - Right', screenCounts.right]);
     rows.push(['Screen - None', screenCounts.none]);
     rows.push(['Screen - 600mm high', screenHeightCounts[600]]);
     rows.push(['Screen - 1200mm high', screenHeightCounts[1200]]);
@@ -2893,12 +3490,12 @@
     rows.push(['SUMMARY']);
     rows.push(['Item', 'Value']);
     rows.push(['Total units', totalUnits]);
-    rows.push(['Total footprint area of build (m2)', fmt(totalUnits * footprintM2)]);
-    rows.push(['Total linear metres of build (m)', fmt(totalUnits * MODULE_SPAN_M)]);
-    rows.push(['Linear metres of planting (m)', fmt(plantingUnits * MODULE_SPAN_M)]);
-    rows.push(['Linear metres of seating (m)', fmt(seatingUnits * MODULE_SPAN_M)]);
-    rows.push(['Area of planting (m2)', fmt(plantingUnits * footprintM2)]);
-    rows.push(['Area of seating (m2)', fmt(seatingUnits * footprintM2)]);
+    rows.push(['Total footprint area of build (m2)', fmt(metrics.buildAreaM2)]);
+    rows.push(['Total linear metres of build (m)', fmt(metrics.buildLinearM)]);
+    rows.push(['Linear metres of planting (m)', fmt(metrics.plantedLinearM)]);
+    rows.push(['Linear metres of seating (m)', fmt(metrics.seatLinearM)]);
+    rows.push(['Area of planting (m2)', fmt(metrics.plantedAreaM2)]);
+    rows.push(['Area of seating (m2)', fmt(metrics.seatAreaM2)]);
 
     // per-unit footprint stated as a plain dimension (matches how the depth
     // is chosen in the UI) rather than only m2, since that's the form the
@@ -2906,7 +3503,7 @@
     // usually asked in — plus which option is currently selected, since the
     // footprint is the same 600 x depth regardless of which of that
     // category's options you've picked
-    var footprintDim = '600 x ' + state.unitDepth + 'mm';
+    var footprintDim = state.units[0].w + ' x ' + state.units[0].d + 'mm';
     rows.push(['Planting footprint per unit', footprintDim + ' — ' + (TOPPER_LABEL[state.plantingOption] || 'None')]);
     rows.push(['Seating footprint per unit', footprintDim + ' — ' + (state.seatingOption === 'seat' ? TOPPER_LABEL.seat : 'None')]);
 
@@ -3180,14 +3777,65 @@
   // architecture as every other download in this file.
   var SAVE_BUILD_IDLE_TEXT = saveBuildStatus.textContent;
 
+  // builds from older files (a grid of cells) are converted once, on load, into free boxes
+  function importUnits(raw, legacyDepth, dirHist) {
+    var allBoxes = raw.every(function (u) { return typeof u.x0 === 'number' && typeof u.x1 === 'number' && typeof u.z0 === 'number' && typeof u.z1 === 'number'; });
+    var out = [];
+    if (allBoxes) {
+      raw.forEach(function (u, i) {
+        var c = { gx: u.gx | 0, gz: 0, x0: u.x0, x1: u.x1, z0: u.z0, z1: u.z1, w: u.w || (u.x1 - u.x0), d: u.d || (u.z1 - u.z0), rot: u.rot ? 1 : 0, p: u.p == null ? -1 : (u.p | 0), hd: u.hd === 'z' ? 'z' : 'x' };
+        if (FACE_DIR[u.f]) c.f = u.f;
+        out.push(c);
+      });
+    } else {
+      var saveD = state.unitDepth;
+      state.unitDepth = legacyDepth;
+      var lu = raw.map(function (u) {
+        var c = { gx: u.gx | 0, gz: u.gz | 0 };
+        if (u.corner) c.corner = true;
+        if (u.sq) c.sq = true;
+        if (u.d > 0) c.d = u.d | 0;
+        if (u.ori === 'z') c.ori = 'z';
+        if (u.ax === 's' || u.ax === 'e') c.ax = u.ax;
+        if (u.az === 's' || u.az === 'e') c.az = u.az;
+        return c;
+      });
+      var L = legacyLayoutFor(lu);
+      state.unitDepth = saveD;
+      lu.forEach(function (u, i) {
+        var e = L.ext[i];
+        var x0 = Math.round(e[0] * 600), x1 = Math.round(e[1] * 600), z0 = Math.round(e[2] * 600), z1 = Math.round(e[3] * 600);
+        var turned = u.ori === 'z' && !u.corner && !u.sq;
+        var hdir = dirHist && dirHist[i] ? dirHist[i] : { dx: 1, dz: 0 };
+        out.push({ gx: i, gz: 0, x0: x0, x1: x1, z0: z0, z1: z1, w: turned ? z1 - z0 : x1 - x0, d: turned ? x1 - x0 : z1 - z0, rot: turned ? 1 : 0, p: -1, hd: hdir.dz ? 'z' : 'x' });
+      });
+      // work out which earlier unit each one touches, so the build can still be resized as a whole
+      out.forEach(function (c, i) {
+        for (var k = i - 1; k >= 0; k--) {
+          var a = out[k], f = null;
+          var zo = Math.min(a.z1, c.z1) - Math.max(a.z0, c.z0), xo = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0);
+          if (Math.abs(a.x1 - c.x0) < 1 && zo > 1) f = 'right';
+          else if (Math.abs(c.x1 - a.x0) < 1 && zo > 1) f = 'left';
+          else if (Math.abs(a.z1 - c.z0) < 1 && xo > 1) f = 'front';
+          else if (Math.abs(c.z1 - a.z0) < 1 && xo > 1) f = 'back';
+          if (f) { c.p = a.gx; c.f = f; break; }
+        }
+      });
+    }
+    var maxId = 0;
+    out.forEach(function (c) { if (c.gx > maxId) maxId = c.gx; });
+    state.nextId = maxId + 1;
+    return out;
+  }
+
   function serializeBuild() {
     return {
       format: 'urbios-build',
-      version: 1,
+      version: 2,
       unitHeight: state.unitHeight,
       unitDepth: state.unitDepth,
       direction: state.direction,
-      units: state.units.map(function (u) { return { gx: u.gx, gz: u.gz }; }),
+      units: state.units.map(cloneUnit),
       dirHistory: state.dirHistory.map(function (d) { return { dx: d.dx, dz: d.dz }; }),
       toppers: state.toppers.map(function (t) { return { type: t.type }; }),
       screens: state.screens.map(function (s) { return { side: s.side, height: s.height }; }),
@@ -3281,8 +3929,7 @@
         return;
       }
       pushUndo(); // loading a file replaces the whole build — still one undoable step
-      state.units = data.units.map(function (u) { return { gx: u.gx | 0, gz: u.gz | 0 }; });
-      state.dirHistory = (Array.isArray(data.dirHistory) ? data.dirHistory : []).map(function (d) { return { dx: d.dx, dz: d.dz }; });
+      state.units = importUnits(data.units, data.unitDepth || 600, data.dirHistory);      state.dirHistory = (Array.isArray(data.dirHistory) ? data.dirHistory : []).map(function (d) { return { dx: d.dx, dz: d.dz }; });
       while (state.dirHistory.length < state.units.length) state.dirHistory.push({ dx: 1, dz: 0 });
       state.dirHistory.length = state.units.length;
       state.toppers = (Array.isArray(data.toppers) ? data.toppers : []).map(function (t) { return { type: (t && t.type) || 'none' }; });
@@ -3301,11 +3948,21 @@
       while (state.unitHeights.length < state.units.length) state.unitHeights.push(loadedDefaultHeight);
       state.unitHeights.length = state.units.length;
       state.unitHeight = data.unitHeight || 600;
-      state.unitDepth = data.unitDepth || 600;
-      unitHeightSelect.value = String(state.unitHeight);
-      unitDepthSelect.value = String(state.unitDepth);
-      state.direction = data.direction || 'straight';
-      directionSelect.value = state.direction;
+      // base units are 600mm wide, with depth and height 300-900mm in 150mm
+      // steps; files saved before this rule may hold other sizes, so list
+      // any that don't match rather than silently changing them
+      (function () {
+        function okSize(v) { return v >= 300 && v <= 900 && v % 150 === 0; }
+        var bad = [];
+        state.units.forEach(function (u, i) {
+          var h = state.unitHeights[i];
+          if (u.w !== 600 || !okSize(u.d) || !okSize(h)) bad.push('Unit ' + pad3(i + 1) + ' (' + u.w + ' x ' + u.d + ' x ' + h + 'mm)');
+        });
+        if (bad.length) setTimeout(function () { showNotice('Non-standard unit size in this file: ' + bad.join(', ') + '. Base units must be 600mm wide, with depth and height 300-900mm.'); }, 0);
+      })();
+      state.direction = 'straight';
+      directionSelect.value = 'straight';
+      syncSizeFromLast();
       disarmBuildAnim();
       refresh();
       saveBuildStatus.textContent = 'Build loaded (' + state.units.length + ' unit' + (state.units.length === 1 ? '' : 's') + ').';
@@ -3482,7 +4139,7 @@
     for (var i = 0; i < count; i++) {
       var a = (i / count) * Math.PI * 2;
       var reach = 0.045;
-      var sx = cx + Math.cos(a) * reach, sz = cz + Math.sin(a) * reach;
+      var sx = cx + xr(Math.cos(a) * reach), sz = cz + Math.sin(a) * reach;
       var sh = stemH * (0.85 + (i % 3) * 0.1);
       posts.push({ base: { x: sx, y: 1, z: sz }, top: { x: sx, y: 1 + sh, z: sz }, rBase: 0.006, rTop: 0.006, sides: 4 }); // stem
       posts.push({ base: { x: sx, y: 1 + sh, z: sz }, top: { x: sx, y: 1 + sh + 0.02, z: sz }, rBase: 0.018, rTop: 0.002, sides: 6 }); // bloom head
@@ -3615,7 +4272,7 @@
   // `depthScaleV` mirrors the shared `depthScale` drawSeat reads via zr(),
   // computed fresh here rather than trusting the render loop's copy of it.
   function seatSlatBoxesLocal(depthScaleV) {
-    var insetX = 0.035;
+    var insetX = xr(0.035);
     var topY = 1.024, botY = 1.0;
     var x0 = insetX, x1 = 1 - insetX;
     var insetZ = 0.035 / depthScaleV;
@@ -3648,10 +4305,14 @@
     var boxes = [];
     for (var i = 0; i < count; i++) {
       var yB = 1 + insetY + i * (slatH + gap);
-      boxes.push({
+      boxes.push(conf.axis === 'x' ? {
         x0: a0, x1: a1,
         y0: yB, y1: yB + slatH,
         z0: Math.min(zNear, zFar), z1: Math.max(zNear, zFar)
+      } : {
+        x0: Math.min(zNear, zFar), x1: Math.max(zNear, zFar),
+        y0: yB, y1: yB + slatH,
+        z0: a0, z1: a1
       });
     }
     return boxes;
@@ -3665,10 +4326,24 @@
     var vCountRef = { n: 0 };
     var depthScaleV = state.unitDepth / 600; // depth stays one shared value for the whole build
 
-    function worldX(gx, lx) { return (gx + lx) * 600; }
-    function worldZ(gz, lz) { return (gz + lz) * state.unitDepth; }
+    // columns/rows can be wider or deeper than the standard 600 x D (corner
+    // units, turned legs), so positions go through the same lattice map the
+    // on-screen view uses
+    var L = computeLayoutFor(state.units);
+    // (positions inside a unit map onto that unit's own box, same as on screen)
+    var curE = null, curU = null;
+    function worldX(gx, lx) {
+      var v = gx + lx;
+      return (curE ? curE[0] + (v - curU.gx) * (curE[1] - curE[0]) : mapAxis(v, L.minX, L.wX, L.cumX, 1)) * 600;
+    }
+    function worldZ(gz, lz) {
+      var v = gz + lz;
+      return (curE ? curE[2] + (v - curU.gz) * (curE[3] - curE[2]) : mapAxis(v, L.minZ, L.dZ, L.cumZ, depthScaleV)) * 600;
+    }
 
     state.units.forEach(function (u, i) {
+      curE = L.ext[i]; curU = u;
+      var unitDepthScaleV = curE[3] - curE[2]; // this unit's own depth
       var unitHmm = unitHeightMM(i); // this unit's own real height, not necessarily state.unitHeight
       var heightScaleV = unitHmm / 600;
       function worldY(ly) { return ly * unitHmm; }
@@ -3690,7 +4365,7 @@
       var topper = state.toppers[i];
       if (topper && topper.type === 'seat') {
         lines.push('o Unit_' + pad3(i + 1) + '_Seat');
-        seatSlatBoxesLocal(depthScaleV).forEach(function (b) {
+        seatSlatBoxesLocal(unitDepthScaleV).forEach(function (b) {
           pushBoxGeometry(
             lines, vCountRef,
             worldX(u.gx, b.x0), worldY(b.y0), worldZ(u.gz, b.z0),
@@ -3701,7 +4376,7 @@
         var toppTag = topper.type === 'ferns' ? 'Ferns' : topper.type === 'horsetail' ? 'Horsetail' : 'Planting';
         lines.push('o Unit_' + pad3(i + 1) + '_' + toppTag);
         var posts = topper.type === 'ferns' ? fernBedProxyPosts(u)
-          : topper.type === 'horsetail' ? horsetailBedProxyPosts(u, depthScaleV, heightScaleV)
+          : topper.type === 'horsetail' ? horsetailBedProxyPosts(u, unitDepthScaleV, heightScaleV)
           : plantingProxyPosts(u);
         posts.forEach(function (post) {
           var w = postToWorld(post);
